@@ -1,0 +1,224 @@
+<app-breadcrumb [items]="breadcrumbs" />
+
+<app-page-header
+  title="Import data"
+  subtitle="Bring your existing Excel or CSV into BusinessOS. Map your columns, preview every row, and respect your plan limits before importing."
+/>
+
+@if (error()) {
+  <app-alert variant="danger" [message]="error()!" [dismissible]="false" />
+}
+
+@if (step() === 'choose') {
+  <app-card title="1. Choose what to import">
+    <p class="import-data__help">
+      Tip for Pakistani shops: download a template, paste your data (prices in PKR), then upload the same file.
+      Historical sales and purchases are stored as financial history and do not re-deduct stock.
+    </p>
+    <div class="import-data__grid">
+      <label class="import-data__field">
+        <span>What are you importing?</span>
+        <select [ngModel]="selectedEntity" (ngModelChange)="onEntityChange($event)">
+          @for (option of entityOptions; track option.id) {
+            <option [value]="option.id" [disabled]="isComingSoon(option)">
+              {{ option.label }}{{ isComingSoon(option) ? ' (coming soon)' : '' }}
+            </option>
+          }
+        </select>
+        <small>{{ selectedHelp() }}</small>
+      </label>
+
+      <div class="import-data__actions">
+        <app-button label="Download CSV template" [variant]="ButtonVariant.Secondary" (clicked)="downloadTemplate('csv')" />
+        <app-button label="Download Excel template" [variant]="ButtonVariant.Secondary" (clicked)="downloadTemplate('xlsx')" />
+      </div>
+
+      <label class="import-data__field">
+        <span>Your file (.csv or .xlsx, max 5 MB / 5,000 rows)</span>
+        <input type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" (change)="onFileSelected($event)" />
+      </label>
+    </div>
+
+    <div class="import-data__actions">
+      <app-button
+        label="Upload and analyze"
+        [loading]="loading()"
+        [disabled]="!canImport"
+        (clicked)="uploadPreview()"
+      />
+    </div>
+  </app-card>
+}
+
+@if (step() === 'map' && preview(); as current) {
+  <app-card title="2. Map your columns" [subtitle]="`${current.fileName} · ${current.format.toUpperCase()}`">
+    <p class="import-data__help">
+      We guessed column matches from your headers. Change any mapping so BusinessOS fields line up with your spreadsheet.
+    </p>
+    @if (current.duplicateBatchDetected) {
+      <app-alert variant="warning" message="This exact file was imported before. Committing again will safely skip creating duplicates." [dismissible]="false" />
+    }
+    <div class="import-data__mapping">
+      @for (field of mappingEntries(); track field.key) {
+        <label class="import-data__field">
+          <span>{{ field.label }}{{ field.required ? ' *' : '' }}</span>
+          <select [ngModel]="columnMapping()[field.key]" (ngModelChange)="updateMapping(field.key, $event)">
+            <option [ngValue]="null">— not mapped —</option>
+            @for (col of csvColumns(); track col) {
+              <option [value]="col">{{ col }}</option>
+            }
+          </select>
+        </label>
+      }
+    </div>
+    <div class="import-data__actions">
+      <app-button label="Back" [variant]="ButtonVariant.Secondary" (clicked)="step.set('choose')" />
+      <app-button label="Review preview" (clicked)="goToPreview()" />
+    </div>
+  </app-card>
+}
+
+@if (step() === 'preview' && preview(); as current) {
+  <app-card title="3. Preview & plan limits" [subtitle]="`${current.validRows} valid / ${current.invalidRows} invalid · ${current.createCount} creates · ${current.updateCount} updates`">
+    @if (preflight(); as plan) {
+      <div class="import-data__capacity">
+        <p>
+          <strong>{{ plan.planName }}</strong> ({{ plan.subscriptionStatus }})
+          @if (plan.resource) {
+            — {{ plan.resource }}: {{ plan.currentUsage }} used,
+            {{ plan.maximum < 0 ? 'unlimited' : plan.remaining + ' remaining' }}.
+            Import would create {{ plan.createCount }} new record(s).
+          }
+        </p>
+        @if (!plan.withinLimit) {
+          <app-alert
+            variant="danger"
+            [message]="plan.message || 'Plan limit exceeded. Upgrade before importing.'"
+            [dismissible]="false"
+          />
+          <a [routerLink]="routes.subscription.base">Review subscription &amp; upgrade →</a>
+        } @else if (plan.message) {
+          <app-alert variant="success" [message]="plan.message" [dismissible]="false" />
+        }
+      </div>
+    }
+
+    @if (current.invalidRows > 0) {
+      <label class="import-data__checkbox">
+        <input
+          type="checkbox"
+          [ngModel]="importValidRowsOnly()"
+          (ngModelChange)="importValidRowsOnly.set($event)"
+        />
+        Import valid rows only (failed rows stay in a downloadable report — never silently discarded)
+      </label>
+    }
+
+    <div class="import-data__table-wrap">
+      <table class="import-data__table">
+        <thead>
+          <tr>
+            <th>Row</th>
+            <th>Action</th>
+            <th>Key</th>
+            <th>Issues</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (row of current.previewRows; track row.rowNumber) {
+            <tr [class.import-data__row--error]="row.errors.length">
+              <td>{{ row.rowNumber }}</td>
+              <td>{{ row.action }}</td>
+              <td>{{ row.naturalKey || '—' }}</td>
+              <td>{{ row.errors.join('; ') || '—' }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="import-data__help">Showing up to 100 preview rows. All rows are validated before commit.</p>
+    <div class="import-data__actions">
+      <app-button label="Back to mapping" [variant]="ButtonVariant.Secondary" (clicked)="step.set('map')" />
+      <app-button
+        label="Commit import"
+        [loading]="committing()"
+        [disabled]="!canImport || (preflight() !== null && !preflight()!.withinLimit)"
+        (clicked)="commitImport()"
+      />
+    </div>
+  </app-card>
+}
+
+@if (step() === 'results' && commitResult(); as result) {
+  <app-card title="4. Import result" [subtitle]="result.status">
+    <ul class="import-data__stats">
+      <li>Created: {{ result.createdCount }}</li>
+      <li>Updated: {{ result.updatedCount }}</li>
+      <li>Skipped: {{ result.skippedCount }}</li>
+      <li>Errors: {{ result.errorCount }}</li>
+      <li>Failed rows saved: {{ result.failedRowCount }}</li>
+    </ul>
+    @if (result.isIdempotentReplay) {
+      <app-alert variant="success" message="Identical file replay — no duplicate records or financial side effects." [dismissible]="false" />
+    }
+    @if (result.errors.length) {
+      <ul class="import-data__errors">
+        @for (err of result.errors; track err) {
+          <li>{{ err }}</li>
+        }
+      </ul>
+    }
+    <div class="import-data__actions">
+      @if (result.failedRowCount > 0) {
+        <app-button
+          label="Download failed rows"
+          [variant]="ButtonVariant.Secondary"
+          (clicked)="downloadFailedRows(result.batchId)"
+        />
+      }
+      <app-button label="Import another file" (clicked)="resetFlow()" />
+      <a [routerLink]="routes.dashboard">Go to dashboard →</a>
+    </div>
+  </app-card>
+}
+
+<app-card title="Import history">
+  @if (history().length === 0) {
+    <p class="import-data__help">No imports yet. Start with categories, then products, customers, and suppliers.</p>
+  } @else {
+    <div class="import-data__table-wrap">
+      <table class="import-data__table">
+        <thead>
+          <tr>
+            <th>When</th>
+            <th>Type</th>
+            <th>File</th>
+            <th>Status</th>
+            <th>Created</th>
+            <th>Updated</th>
+            <th>Failed</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of history(); track item.id) {
+            <tr>
+              <td>{{ item.createdAt | date: 'medium' }}</td>
+              <td>{{ item.entityType }}</td>
+              <td>{{ item.fileName }}</td>
+              <td>{{ item.status }}</td>
+              <td>{{ item.createdCount }}</td>
+              <td>{{ item.updatedCount }}</td>
+              <td>
+                @if (item.hasFailedRows) {
+                  <button type="button" class="import-data__link" (click)="downloadFailedRows(item.id)">Download</button>
+                } @else {
+                  —
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</app-card>

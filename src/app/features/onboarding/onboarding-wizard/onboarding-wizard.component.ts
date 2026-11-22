@@ -2,11 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { Router } from '@angular/router';
 import { WelcomeStepComponent } from '../steps/welcome-step/welcome-step.component';
 import { BusinessSetupStepComponent } from '../steps/business-setup-step/business-setup-step.component';
-import { CustomerStepComponent } from '../steps/customer-step/customer-step.component';
-import { ProjectStepComponent } from '../steps/project-step/project-step.component';
-import { TaskStepComponent } from '../steps/task-step/task-step.component';
-import { InvoiceStepComponent } from '../steps/invoice-step/invoice-step.component';
-import { AnalyticsIntroStepComponent } from '../steps/analytics-intro-step/analytics-intro-step.component';
+import { GuideStepComponent } from '../steps/guide-step/guide-step.component';
 import { CompletionStepComponent } from '../steps/completion-step/completion-step.component';
 import { OnboardingService } from '../../../core/services/onboarding.service';
 import {
@@ -21,11 +17,7 @@ import { ROUTES } from '../../../core/constants/route.constants';
   imports: [
     WelcomeStepComponent,
     BusinessSetupStepComponent,
-    CustomerStepComponent,
-    ProjectStepComponent,
-    TaskStepComponent,
-    InvoiceStepComponent,
-    AnalyticsIntroStepComponent,
+    GuideStepComponent,
     CompletionStepComponent,
   ],
   templateUrl: './onboarding-wizard.component.html',
@@ -40,6 +32,7 @@ export class OnboardingWizardComponent {
   readonly stepLabels = ONBOARDING_STEP_LABELS;
   readonly currentStep = signal(1);
   readonly saving = signal(false);
+  readonly routes = ROUTES;
 
   constructor() {
     this.onboardingService.getStatus().subscribe({
@@ -48,7 +41,7 @@ export class OnboardingWizardComponent {
           void this.router.navigate([ROUTES.dashboard]);
           return;
         }
-        this.currentStep.set(Math.max(1, status.currentStep));
+        this.currentStep.set(Math.max(1, Math.min(status.currentStep, this.totalSteps)));
       },
     });
   }
@@ -73,8 +66,18 @@ export class OnboardingWizardComponent {
     });
   }
 
+  /** Saves progress without marking onboarding as skipped — user will be guided back. */
   resumeLater(): void {
-    this.skipOnboarding();
+    this.saving.set(true);
+    this.onboardingService
+      .saveProgress({ currentStep: this.currentStep(), resumeLater: true, isSkipped: false })
+      .subscribe({
+        next: () => {
+          this.saving.set(false);
+          void this.router.navigate([ROUTES.dashboard]);
+        },
+        error: () => this.saving.set(false),
+      });
   }
 
   skipCurrentStep(): void {

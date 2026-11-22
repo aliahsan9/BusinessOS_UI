@@ -79,6 +79,16 @@
     }
   </section>
 
+  <section class="nalva-panel mb-3" aria-label="Phase 8B core employees">
+    <h3>Core AI employees</h3>
+    <p class="muted">Activate Sales, Marketing, Support, Inventory, Finance, and Procurement managers for this company.</p>
+    <div class="actions">
+      <button class="btn primary" type="button" (click)="activateCore()" [disabled]="activatingCore()">
+        {{ activatingCore() ? 'Activating…' : 'Activate six AI employees' }}
+      </button>
+    </div>
+  </section>
+
   <div class="nalva-cards mb-3">
     <section class="nalva-panel" aria-label="Registered agents">
       <h3>Registered agents</h3>
@@ -87,6 +97,9 @@
           <div>
             <a [routerLink]="[routes.nalva.agent, agent.key]">{{ agent.name }}</a>
             <div class="muted small">{{ agent.role }} · {{ agent.status }} · {{ agent.health }}</div>
+            @if (agent.responsibilities?.length) {
+              <div class="muted small">{{ agent.responsibilities.slice(0, 2).join(' · ') }}</div>
+            }
           </div>
           <span class="pill">{{ agent.executions }} runs</span>
         </div>

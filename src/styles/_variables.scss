@@ -63,6 +63,17 @@
   --color-sidebar-text: var(--sidebar-text-color);
   --color-sidebar-active: var(--sidebar-active-color);
 
+  // Onboarding / BOS aliases (track theme so light/dark stay consistent)
+  --bos-primary: var(--primary-color);
+  --bos-surface: var(--background-color);
+  --bos-surface-elevated: var(--surface-color);
+  --bos-border-color: var(--border-color);
+  --bos-text-muted: var(--text-muted-color);
+  --bos-text: var(--text-color);
+  --bos-radius-md: var(--radius-md);
+  --bos-radius-lg: var(--radius-lg);
+  --bos-shadow-md: var(--shadow-md);
+
   // Typography & layout
   --font-family: 'Inter', sans-serif;
   --font-size-base: 0.9375rem;

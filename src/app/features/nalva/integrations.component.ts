@@ -3,10 +3,18 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import {
   IntegrationConnectionRow,
+  IntegrationHealthDashboard,
   IntegrationLogRow,
   IntegrationProviderCard,
   NalvaService,
 } from '../../core/services/nalva.service';
+
+const MARKETPLACE_CATEGORY_ORDER = [
+  'Communication',
+  'Social Media and Marketing',
+  'Sales and Payments',
+  'Productivity',
+] as const;
 
 @Component({
   selector: 'app-nalva-integrations',
@@ -22,11 +30,18 @@ export class NalvaIntegrationsComponent implements OnInit {
   readonly providers = signal<IntegrationProviderCard[]>([]);
   readonly connections = signal<IntegrationConnectionRow[]>([]);
   readonly logs = signal<IntegrationLogRow[]>([]);
+  readonly health = signal<IntegrationHealthDashboard | null>(null);
   readonly notice = signal<string | null>(null);
   readonly shop = signal('');
   readonly selectedConnectionId = signal<string | null>(null);
   readonly metadataJson = signal('{}');
   readonly webhookSecret = signal('');
+  readonly smtpHost = signal('');
+  readonly smtpPort = signal(587);
+  readonly smtpUseSsl = signal(true);
+  readonly smtpUsername = signal('');
+  readonly smtpPassword = signal('');
+  readonly smtpFromAddress = signal('');
 
   ngOnInit(): void {
     const code = this.route.snapshot.queryParamMap.get('code');
@@ -50,6 +65,30 @@ export class NalvaIntegrationsComponent implements OnInit {
     this.api.integrationMarketplace().subscribe({ next: (rows) => this.providers.set(rows) });
     this.api.integrationConnections().subscribe({ next: (rows) => this.connections.set(rows) });
     this.api.integrationLogs().subscribe({ next: (rows) => this.logs.set(rows) });
+    this.api.integrationHealth().subscribe({ next: (dashboard) => this.health.set(dashboard) });
+  }
+
+  categoryGroups(): { category: string; providers: IntegrationProviderCard[] }[] {
+    const all = this.providers();
+    const buckets = new Map<string, IntegrationProviderCard[]>();
+    for (const provider of all) {
+      const category = provider.category || 'Other';
+      const list = buckets.get(category) ?? [];
+      list.push(provider);
+      buckets.set(category, list);
+    }
+    const ordered: { category: string; providers: IntegrationProviderCard[] }[] = [];
+    for (const category of MARKETPLACE_CATEGORY_ORDER) {
+      const providers = buckets.get(category);
+      if (providers?.length) {
+        ordered.push({ category, providers });
+        buckets.delete(category);
+      }
+    }
+    for (const [category, providers] of buckets) {
+      ordered.push({ category, providers });
+    }
+    return ordered;
   }
 
   selectConnection(connection: IntegrationConnectionRow): void {
@@ -58,6 +97,12 @@ export class NalvaIntegrationsComponent implements OnInit {
   }
 
   connect(provider: IntegrationProviderCard): void {
+    if (!provider.entitlementEnabled) {
+      this.notice.set(
+        provider.name + ' is not enabled for this company. Turn on the integration entitlement before connecting.',
+      );
+      return;
+    }
     if (!provider.serverConfigured) {
       this.notice.set(provider.name + ' is not configured on the server. No connection was started.');
       return;
@@ -98,6 +143,30 @@ export class NalvaIntegrationsComponent implements OnInit {
     });
   }
 
+  configureSmtp(): void {
+    if (!this.smtpHost().trim() || !this.smtpFromAddress().trim()) {
+      this.notice.set('Enter SMTP host and from address.');
+      return;
+    }
+    this.api
+      .configureSmtp({
+        host: this.smtpHost().trim(),
+        port: this.smtpPort(),
+        useSsl: this.smtpUseSsl(),
+        username: this.smtpUsername().trim(),
+        password: this.smtpPassword(),
+        fromAddress: this.smtpFromAddress().trim(),
+      })
+      .subscribe({
+        next: () => {
+          this.smtpPassword.set('');
+          this.notice.set('SMTP settings were saved. Credentials stay encrypted on the server.');
+          this.load();
+        },
+        error: () => this.notice.set('SMTP configuration could not be saved.'),
+      });
+  }
+
   saveMetadata(): void {
     const id = this.selectedConnectionId();
     if (!id) {
@@ -135,5 +204,9 @@ export class NalvaIntegrationsComponent implements OnInit {
 
   needsReauth(provider: IntegrationProviderCard): boolean {
     return provider.connectionStatus === 'NeedsReauth';
+  }
+
+  canConnect(provider: IntegrationProviderCard): boolean {
+    return provider.entitlementEnabled && provider.serverConfigured && provider.key !== 'smtp-email';
   }
 }

@@ -11,6 +11,13 @@ export const SETTINGS_ROUTES: Routes = [
     canActivate: [permissionGuard([PermissionCodes.settings.view]), themeGuard],
   },
   {
+    path: 'import-data',
+    loadComponent: () =>
+      import('./import-data/import-data.component').then((m) => m.ImportDataComponent),
+    title: 'Import data | BusinessOS',
+    canActivate: [permissionGuard([PermissionCodes.settings.view]), themeGuard],
+  },
+  {
     path: 'appearance',
     loadComponent: () =>
       import('./appearance/appearance-settings.component').then((m) => m.AppearanceSettingsComponent),

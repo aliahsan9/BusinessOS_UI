@@ -1,0 +1,188 @@
+<section class="nalva-panel">
+  <h2>Business Autopilot</h2>
+  <p class="muted">Configure operating mode, supervise AI employees, and monitor real workflow outcomes. External actions require connected providers and server-side approval policy.</p>
+  <p><a [routerLink]="routes.nalva.approvals">Approvals</a> · <a [routerLink]="routes.nalva.automation">Automation</a> · <a [routerLink]="routes.nalva.integrations">Integrations</a></p>
+</section>
+
+@if (error()) { <p class="nalva-panel error">{{ error() }}</p> }
+@if (notice()) { <p class="nalva-panel">{{ notice() }}</p> }
+
+<nav class="nalva-panel" style="display:flex; gap:8px; flex-wrap:wrap">
+  <button type="button" class="btn" [class.primary]="tab() === 'control'" (click)="setTab('control')">Control</button>
+  <button type="button" class="btn" [class.primary]="tab() === 'ops'" (click)="setTab('ops')">Operations</button>
+  <button type="button" class="btn" [class.primary]="tab() === 'goals'" (click)="setTab('goals')">Goals</button>
+  <button type="button" class="btn" [class.primary]="tab() === 'memory'" (click)="setTab('memory')">Memory</button>
+</nav>
+
+@if (loading()) {
+  <p class="nalva-panel muted">Loading Autopilot…</p>
+} @else if (tab() === 'control') {
+  <section class="nalva-panel stack">
+    @if (config(); as cfg) {
+      <p>
+        Status: <strong>{{ cfg.isEnabled ? 'Enabled' : 'Disabled' }}</strong>
+        · Mode: <strong>{{ cfg.mode }}</strong>
+        @if (cfg.emergencyStop) { · <strong>EMERGENCY STOP</strong> }
+      </p>
+    }
+    <label>Mode
+      <select [ngModel]="mode()" (ngModelChange)="mode.set($event)">
+        <option value="Copilot">Copilot — recommend &amp; draft only</option>
+        <option value="Supervised">Supervised — low-risk auto, high-risk approval</option>
+        <option value="Controlled">Controlled — allowlisted actions within limits</option>
+      </select>
+    </label>
+    <label>Monthly sales target <input type="number" [ngModel]="salesTarget()" (ngModelChange)="salesTarget.set($event)" /></label>
+    <label>Marketing budget / month <input type="number" [ngModel]="marketingBudget()" (ngModelChange)="marketingBudget.set($event)" /></label>
+    <label>Spending limit per action <input type="number" [ngModel]="spendLimit()" (ngModelChange)="spendLimit.set($event)" /></label>
+    <div style="display:flex; gap:8px; flex-wrap:wrap">
+      <button type="button" class="btn primary" [disabled]="acting()" (click)="activate()">Activate Autopilot</button>
+      <button type="button" class="btn" [disabled]="acting()" (click)="saveConfig()">Save policies</button>
+      <button type="button" class="btn" [disabled]="acting()" (click)="emergencyStop()">Emergency stop</button>
+      <button type="button" class="btn" [disabled]="acting()" (click)="clearStop()">Clear stop</button>
+      <button type="button" class="btn" [disabled]="acting()" (click)="pauseAll()">Pause all agents</button>
+      <button type="button" class="btn" (click)="clearPauses()">Clear pauses</button>
+    </div>
+  </section>
+
+  <section class="nalva-panel stack">
+    <h3>Run scenario</h3>
+    <label>Scenario
+      <select [ngModel]="scenarioKey()" (ngModelChange)="scenarioKey.set($event)">
+        @for (s of scenarios; track s.key) {
+          <option [value]="s.key">{{ s.label }}</option>
+        }
+      </select>
+    </label>
+    <div style="display:flex; gap:8px">
+      <button type="button" class="btn primary" [disabled]="acting()" (click)="runScenario(false)">Run</button>
+      <button type="button" class="btn" [disabled]="acting()" (click)="runScenario(true)">Dry run</button>
+    </div>
+    <p class="muted">Runs use existing Nalva workflows. Publish/send only succeeds when the provider confirms.</p>
+  </section>
+}
+
+@if (tab() === 'ops') {
+  <section class="nalva-panel">
+    <div style="display:flex; justify-content:space-between; align-items:center">
+      <h3>Operations dashboard</h3>
+      <button type="button" class="btn" (click)="refreshOps()">Refresh</button>
+    </div>
+    @if (ops(); as snap) {
+      <div class="muted" style="display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:8px; margin:12px 0">
+        <div>Active workflows: {{ snap.activeWorkflows }}</div>
+        <div>Running agents: {{ snap.runningAgents }}</div>
+        <div>Pending approvals: {{ snap.pendingApprovals }}</div>
+        <div>Failed (24h): {{ snap.failedExecutions24h }}</div>
+        <div>AI runs (24h): {{ snap.aiExecutions24h }}</div>
+        <div>Est. cost (24h): ${{ snap.estimatedCostUsd24h | number:'1.2-4' }}</div>
+        <div>External comms: {{ snap.externalCommunications24h }}</div>
+        <div>Financial ops: {{ snap.financialOperations24h }}</div>
+      </div>
+
+      <h4>Active runs</h4>
+      <table class="table">
+        <tr><th>Title</th><th>Status</th><th>When</th><th></th></tr>
+        @for (item of snap.activeRuns; track item.id) {
+          <tr>
+            <td>{{ item.title }}</td>
+            <td>{{ item.status }}</td>
+            <td>{{ item.at | date:'short' }}</td>
+            <td><button type="button" class="btn" (click)="stopRun(item.id)">Stop</button></td>
+          </tr>
+        }
+      </table>
+
+      <h4>Pending approvals</h4>
+      <table class="table">
+        <tr><th>Action</th><th>Agent</th><th>Status</th><th>When</th></tr>
+        @for (item of snap.pendingApprovalItems; track item.id) {
+          <tr>
+            <td>{{ item.title }}</td>
+            <td>{{ item.agentKey }}</td>
+            <td>{{ item.status }}</td>
+            <td>{{ item.at | date:'short' }}</td>
+          </tr>
+        }
+      </table>
+
+      <h4>Failed</h4>
+      <table class="table">
+        <tr><th>Objective</th><th>Agent</th><th>Detail</th></tr>
+        @for (item of snap.failedItems; track item.id) {
+          <tr>
+            <td>{{ item.title }}</td>
+            <td>{{ item.agentKey }}</td>
+            <td>{{ item.detail }}</td>
+          </tr>
+        }
+      </table>
+    }
+  </section>
+}
+
+@if (tab() === 'goals') {
+  <section class="nalva-panel stack">
+    <h3>Business goals</h3>
+    <p class="muted">Targets, predictions, and actuals are stored separately. Revenue impact is claimed only when measured.</p>
+    <label>Name <input [ngModel]="goalName()" (ngModelChange)="goalName.set($event)" /></label>
+    <label>Metric
+      <select [ngModel]="goalMetric()" (ngModelChange)="goalMetric.set($event)">
+        <option value="monthly_revenue">Monthly revenue</option>
+        <option value="overdue_ar">Overdue payments</option>
+        <option value="stockout_count">Stockouts</option>
+        <option value="operating_expenses">Operating expenses</option>
+      </select>
+    </label>
+    <label>Target <input type="number" [ngModel]="goalTarget()" (ngModelChange)="goalTarget.set($event)" /></label>
+    <button type="button" class="btn primary" (click)="createGoal()">Create goal</button>
+
+    <table class="table">
+      <tr><th>Name</th><th>Target</th><th>Actual</th><th>Predicted</th><th>Progress</th><th>Evidence</th><th></th></tr>
+      @for (g of goals(); track g.id) {
+        <tr>
+          <td>{{ g.name }}</td>
+          <td>{{ g.targetValue }}</td>
+          <td>{{ g.actualValue ?? '—' }}</td>
+          <td>{{ g.predictedValue ?? '—' }}</td>
+          <td>{{ g.progressPercent ?? '—' }}%</td>
+          <td>{{ g.evidenceLinked ? 'Yes' : 'No' }}</td>
+          <td><button type="button" class="btn" (click)="refreshGoal(g.id)">Measure</button></td>
+        </tr>
+      }
+    </table>
+  </section>
+}
+
+@if (tab() === 'memory') {
+  <section class="nalva-panel stack">
+    <h3>Business memory</h3>
+    <p class="muted">Tenant-scoped operational context with source attribution. Cannot rewrite policies or grant permissions.</p>
+    <label>Kind
+      <select [ngModel]="memoryKind()" (ngModelChange)="memoryKind.set($event)">
+        <option value="communication_style">Communication style</option>
+        <option value="product_knowledge">Product knowledge</option>
+        <option value="supplier_preference">Supplier preference</option>
+        <option value="support_procedure">Support procedure</option>
+        <option value="policy_summary">Policy summary</option>
+        <option value="workflow_outcome">Workflow outcome</option>
+      </select>
+    </label>
+    <label>Title <input [ngModel]="memoryTitle()" (ngModelChange)="memoryTitle.set($event)" /></label>
+    <label>Content <textarea rows="4" [ngModel]="memoryContent()" (ngModelChange)="memoryContent.set($event)"></textarea></label>
+    <label>Source <input [ngModel]="memorySource()" (ngModelChange)="memorySource.set($event)" /></label>
+    <button type="button" class="btn primary" (click)="addMemory()">Store memory</button>
+
+    <table class="table">
+      <tr><th>Kind</th><th>Title</th><th>Source</th><th>Created</th></tr>
+      @for (m of memory(); track m.id) {
+        <tr>
+          <td>{{ m.kind }}</td>
+          <td>{{ m.title }}</td>
+          <td>{{ m.sourceAttribution }}</td>
+          <td>{{ m.createdAt | date:'short' }}</td>
+        </tr>
+      }
+    </table>
+  </section>
+}

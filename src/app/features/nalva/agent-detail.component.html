@@ -1,42 +1,122 @@
 <header class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
   <div>
-    <h2>Navla agent details</h2>
-    <p class="muted mb-0">Tenant-scoped agent configuration, tools, and recent executions.</p>
+    <h2>AI employee profile</h2>
+    <p class="muted mb-0">Responsibilities, tools, permissions, schedule, tasks, and recorded performance for this tenant.</p>
   </div>
-  <button class="btn" type="button" (click)="reload()" [disabled]="loading()">Refresh</button>
+  <div class="actions">
+    <a class="btn" [routerLink]="routes.nalva.workforce">Workforce board</a>
+    <button class="btn" type="button" (click)="reload()" [disabled]="loading()">Refresh</button>
+  </div>
 </header>
 
-@if (loading()) { <p class="muted" role="status">Loading agent details…</p> }
+@if (loading()) { <p class="muted" role="status">Loading employee profile…</p> }
 @if (error()) { <p class="nalva-panel" role="alert">{{ error() }}</p> }
+@if (notice()) { <p class="nalva-panel" role="status">{{ notice() }}</p> }
 
 @if (agent(); as detail) {
   <section class="nalva-panel">
-    <h3>{{ detail.name }}</h3>
-    <p>{{ detail.role }}</p>
-    <p class="muted">{{ detail.description }}</p>
+    <div class="d-flex justify-content-between flex-wrap gap-2">
+      <div>
+        <h3>{{ detail.name }}</h3>
+        <p>{{ detail.role }}</p>
+        <p class="muted">{{ detail.description }}</p>
+      </div>
+      <div class="actions">
+        @if (isActive()) {
+          <button class="btn" type="button" (click)="deactivate()" [disabled]="busy()">Deactivate</button>
+        } @else {
+          <button class="btn primary" type="button" (click)="activate()" [disabled]="busy()">Activate</button>
+        }
+        @if (workspaceLink(); as link) {
+          <a class="btn" [routerLink]="link.route">{{ link.label }}</a>
+        }
+      </div>
+    </div>
     <div class="pills">
       <span class="pill">{{ detail.category }}</span>
       <span class="pill">{{ detail.status }}</span>
       <span class="pill">Health: {{ detail.health }}</span>
       <span class="pill">Autonomy {{ detail.autonomyLevel }}</span>
       @if (detail.isCore) { <span class="pill">Core</span> }
-      @if (detail.isCustom) { <span class="pill">Custom</span> }
     </div>
-    @if (workspaceLink(); as link) {
-      <div class="actions">
-        <a class="btn primary" [routerLink]="link.route">{{ link.label }}</a>
-      </div>
-    }
     @if (detail.healthMessage) {
       <p class="muted mt-3 mb-0">{{ detail.healthMessage }}</p>
     }
-    @if (!detail.executionAvailable && detail.unavailableReason) {
-      <p class="nalva-panel mt-3 mb-0" role="status">{{ detail.unavailableReason }}</p>
+  </section>
+
+  <section class="nalva-grid mt-3" aria-label="Employee metrics">
+    <div class="nalva-stat"><span>Executions</span><strong>{{ detail.executions }}</strong></div>
+    <div class="nalva-stat"><span>Tokens</span><strong>{{ detail.tokens | number }}</strong></div>
+    <div class="nalva-stat"><span>Est. cost</span><strong>{{ detail.estimatedCostUsd | number:'1.2-4' }}</strong></div>
+    <div class="nalva-stat"><span>Assigned</span><strong>{{ assignedTasks().length }}</strong></div>
+    <div class="nalva-stat"><span>Running</span><strong>{{ runningTasks().length }}</strong></div>
+    <div class="nalva-stat"><span>Awaiting approval</span><strong>{{ awaitingTasks().length }}</strong></div>
+    <div class="nalva-stat"><span>Completed</span><strong>{{ completedTasks().length }}</strong></div>
+    <div class="nalva-stat"><span>Failed</span><strong>{{ failedTasks().length }}</strong></div>
+  </section>
+
+  <section class="nalva-panel mt-3">
+    <h3>Job responsibilities</h3>
+    @if (!detail.responsibilities?.length) {
+      <p class="muted">No responsibilities listed in the catalog grant.</p>
+    } @else {
+      <ul>
+        @for (item of detail.responsibilities; track item) {
+          <li>{{ item }}</li>
+        }
+      </ul>
+    }
+  </section>
+
+  <div class="nalva-cards mt-3">
+    <section class="nalva-panel">
+      <h3>Configuration</h3>
+      <label>
+        Autonomy level (1–4)
+        <input type="number" min="1" max="4" [(ngModel)]="autonomyLevel" />
+      </label>
+      <p class="muted">Model: {{ detail.model || 'company default' }} · Daily limit {{ detail.dailyExecutionLimit }} · Monthly token budget {{ detail.monthlyTokenBudget | number }}</p>
+      <div class="actions">
+        <button class="btn primary" type="button" (click)="saveConfig()" [disabled]="busy() || !isActive()">Save configuration</button>
+      </div>
+    </section>
+
+    <section class="nalva-panel">
+      <h3>Assign task</h3>
+      <label>
+        Objective
+        <textarea rows="3" [(ngModel)]="assignObjective" maxlength="2000"
+          placeholder="Identify low-stock products from recorded inventory."></textarea>
+      </label>
+      <div class="actions">
+        <button class="btn primary" type="button" (click)="assignTask()" [disabled]="busy() || !isActive()">Assign</button>
+      </div>
+    </section>
+  </div>
+
+  <section class="nalva-panel mt-3">
+    <h3>Permissions</h3>
+    @if (!detail.permissions?.length) {
+      <p class="muted">No permission codes on this grant.</p>
+    } @else {
+      <div class="pills">
+        @for (perm of detail.permissions; track perm) {
+          <span class="pill">{{ perm }}</span>
+        }
+      </div>
+    }
+    @if (detail.approvalActions?.length) {
+      <p class="muted mt-2 mb-1">Approval-gated actions</p>
+      <div class="pills">
+        @for (action of detail.approvalActions; track action) {
+          <span class="pill">{{ action }}</span>
+        }
+      </div>
     }
   </section>
 
   <section class="nalva-panel mt-3">
-    <h3>Tools</h3>
+    <h3>Available tools</h3>
     @if (detail.tools.length === 0) {
       <p class="muted">No tools are configured for this agent.</p>
     } @else {
@@ -51,6 +131,24 @@
         }
       </ul>
     }
+  </section>
+
+  <section class="nalva-panel mt-3">
+    <h3>Working schedule / workflows</h3>
+    @if (!schedules().length) {
+      <p class="muted">No tenant workflow definitions currently reference this employee.</p>
+    } @else {
+      <ul>
+        @for (wf of schedules(); track wf.id) {
+          <li>
+            <strong>{{ wf.name }}</strong>
+            <span class="muted"> — {{ wf.triggerKind }}{{ wf.localTimeOfDay ? ' @ ' + wf.localTimeOfDay : '' }}{{ wf.timeZoneId ? ' (' + wf.timeZoneId + ')' : '' }}</span>
+            <span class="pill">{{ wf.isActive ? (wf.isPaused ? 'Paused' : 'Active') : 'Inactive' }}</span>
+          </li>
+        }
+      </ul>
+    }
+    <a class="btn mt-2" [routerLink]="routes.nalva.automation">Open automation</a>
   </section>
 
   <section class="nalva-panel mt-3">

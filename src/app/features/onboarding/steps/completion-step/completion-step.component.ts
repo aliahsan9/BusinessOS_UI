@@ -18,9 +18,9 @@ export class CompletionStepComponent {
   readonly finish = output<void>();
 
   readonly quickActions = [
-    { label: 'Create Customer', route: ROUTES.customers.create, icon: 'bi-handshake' },
-    { label: 'Create Project', route: ROUTES.orders.create, icon: 'bi-clipboard' },
-    { label: 'Create Invoice', route: ROUTES.invoices.list, icon: 'bi-receipt' },
+    { label: 'Add a customer', route: ROUTES.customers.create, icon: 'bi-handshake' },
+    { label: 'Record a sale', route: ROUTES.orders.create, icon: 'bi-cart-check' },
+    { label: 'Import data', route: ROUTES.settings.importData, icon: 'bi-upload' },
     { label: 'Open Dashboard', route: ROUTES.dashboard, icon: 'bi-bar-chart' },
   ];
 }

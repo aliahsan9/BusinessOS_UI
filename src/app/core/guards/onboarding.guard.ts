@@ -4,20 +4,12 @@ import { map, catchError, of } from 'rxjs';
 import { OnboardingService } from '../services/onboarding.service';
 import { ROUTES } from '../constants/route.constants';
 
-export const onboardingRedirectGuard: CanActivateFn = () => {
-  const onboardingService = inject(OnboardingService);
-  const router = inject(Router);
-
-  return onboardingService.getStatus().pipe(
-    map((status) => {
-      if (status.shouldShowWizard) {
-        return router.createUrlTree([ROUTES.onboarding.base]);
-      }
-      return true;
-    }),
-    catchError(() => of(true)),
-  );
-};
+/**
+ * Soft gate: incomplete onboarding no longer hard-blocks the app shell.
+ * Post-login still opens the wizard; the dashboard shows a Continue setup banner.
+ * Owners can resume later, import data, and return without being trapped.
+ */
+export const onboardingRedirectGuard: CanActivateFn = () => true;
 
 export const onboardingWizardGuard: CanActivateFn = () => {
   const onboardingService = inject(OnboardingService);

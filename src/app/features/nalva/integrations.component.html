@@ -1,45 +1,133 @@
-<p class="muted">Connections belong to this company. Tokens stay on the server. A provider is not verified with a live account until its server credentials are configured and a connection succeeds.</p>
+<p class="muted">
+  Connections belong to this company. OAuth tokens and SMTP passwords stay on the server — they are never shown here.
+  ProviderVerified in the API only becomes true after a configured live smoke test; until then, treat status as configured, not live-verified.
+</p>
 @if (notice()) { <p class="nalva-panel">{{ notice() }}</p> }
+
+@if (health(); as dashboard) {
+  <section class="nalva-panel" style="margin-top: 12px;">
+    <h3>Integration health</h3>
+    <p class="muted">Summary from the server for this tenant. Reconnect when NeedsReauth or dead letters appear.</p>
+    <div class="pills">
+      <span class="pill">Connected: {{ dashboard.connectedCount }}</span>
+      <span class="pill">Needs reauth: {{ dashboard.needsReauthCount }}</span>
+      <span class="pill">Dead letters: {{ dashboard.openDeadLetterCount }}</span>
+      <span class="pill">Recent API errors: {{ dashboard.recentApiErrorCount }}</span>
+      @if (dashboard.expiredCredentialCount) {
+        <span class="pill">Expired credentials: {{ dashboard.expiredCredentialCount }}</span>
+      }
+      @if (dashboard.rateLimitWarningCount) {
+        <span class="pill">Rate limit warnings: {{ dashboard.rateLimitWarningCount }}</span>
+      }
+    </div>
+    @if (dashboard.pendingReconnectActions.length) {
+      <div style="margin-top: 12px;">
+        <p class="eyebrow">Pending reconnect actions</p>
+        <ul class="muted">
+          @for (action of dashboard.pendingReconnectActions; track action) {
+            <li>{{ action }}</li>
+          }
+        </ul>
+      </div>
+    }
+  </section>
+}
 
 <label>
   Shopify shop name
   <input [ngModel]="shop()" (ngModelChange)="shop.set($event)" placeholder="your-shop" />
 </label>
 
-<section class="nalva-cards">
-  @for (provider of providers(); track provider.key) {
-    <article class="nalva-card">
-      <p class="eyebrow">{{ provider.category }}</p>
-      <h3>{{ provider.name }}</h3>
-      <p>{{ provider.description }}</p>
-      <div class="pills">
-        <span class="pill">{{ provider.implementationStatus }}</span>
-        <span class="pill">{{ provider.connectionStatus }}</span>
-        @if (!provider.providerVerified) { <span class="pill">Not verified live</span> }
-        @if (!provider.serverConfigured) { <span class="pill">Server credentials missing</span> }
-        @if (needsReauth(provider)) { <span class="pill">Needs reauthorization</span> }
-        @if (provider.supportsWebhooks) { <span class="pill">Webhooks</span> }
-      </div>
-      @if (provider.readOperations.length) {
-        <p class="muted">Read: {{ provider.readOperations.join(', ') }}</p>
+@for (group of categoryGroups(); track group.category) {
+  <section style="margin-top: 24px;">
+    <h2>{{ group.category }}</h2>
+    <section class="nalva-cards">
+      @for (provider of group.providers; track provider.key) {
+        <article class="nalva-card">
+          <h3>{{ provider.name }}</h3>
+          <p>{{ provider.description }}</p>
+          <div class="pills">
+            <span class="pill">{{ provider.implementationStatus }}</span>
+            <span class="pill">{{ provider.connectionStatus }}</span>
+            @if (!provider.providerVerified) { <span class="pill">Not live-verified</span> }
+            @if (!provider.serverConfigured) { <span class="pill">Server credentials missing</span> }
+            @if (!provider.entitlementEnabled) { <span class="pill">Entitlement off</span> }
+            @if (needsReauth(provider)) { <span class="pill">Needs reauthorization</span> }
+            @if (provider.supportsWebhooks) { <span class="pill">Webhooks</span> }
+            @if (provider.simulatedLabel) { <span class="pill">{{ provider.simulatedLabel }}</span> }
+          </div>
+          @if (provider.readOperations.length) {
+            <p class="muted">Read: {{ provider.readOperations.join(', ') }}</p>
+          }
+          @if (provider.writeOperations.length) {
+            <p class="muted">Write (after approval): {{ provider.writeOperations.join(', ') }}</p>
+          }
+          @if (provider.requiredPermissions?.length) {
+            <p class="muted">Required permissions / scopes: {{ provider.requiredPermissions.join(', ') }}</p>
+          }
+          @if (provider.lastSuccessfulSynchronization) {
+            <p class="muted">Last successful sync: {{ provider.lastSuccessfulSynchronization }}</p>
+          }
+          @if (provider.troubleshootingHint) {
+            <p class="muted">Troubleshooting: {{ provider.troubleshootingHint }}</p>
+          }
+          @if (!provider.entitlementEnabled) {
+            <p class="muted">This integration is not enabled for your company. Enable the entitlement to connect.</p>
+          }
+          <div class="actions">
+            @if (provider.key !== 'smtp-email') {
+              <button type="button" class="btn" (click)="connect(provider)" [disabled]="!canConnect(provider)">
+                {{ provider.connectionId ? 'Reconnect' : 'Connect' }}
+              </button>
+            }
+            @if (needsReauth(provider)) {
+              <button type="button" class="btn" (click)="reauthorize(provider)" [disabled]="!canConnect(provider)">
+                Reauthorize
+              </button>
+            }
+            @if (provider.connectionId) {
+              <button type="button" class="btn" (click)="test(provider)">Test / Sync</button>
+              <button type="button" class="btn" (click)="disconnect(provider)">Disconnect</button>
+            }
+          </div>
+        </article>
       }
-      @if (provider.writeOperations.length) {
-        <p class="muted">Write, after approval: {{ provider.writeOperations.join(', ') }}</p>
-      }
-      <div class="actions">
-        <button type="button" class="btn" (click)="connect(provider)" [disabled]="!provider.serverConfigured">
-          {{ provider.connectionId ? 'Reconnect' : 'Connect' }}
-        </button>
-        @if (needsReauth(provider)) {
-          <button type="button" class="btn" (click)="reauthorize(provider)">Reauthorize</button>
-        }
-        @if (provider.connectionId) {
-          <button type="button" class="btn" (click)="test(provider)">Test / Sync</button>
-          <button type="button" class="btn" (click)="disconnect(provider)">Disconnect</button>
-        }
-      </div>
-    </article>
-  }
+    </section>
+  </section>
+}
+
+<section class="nalva-panel" style="margin-top: 24px;">
+  <h3>Configure SMTP (smtp-email)</h3>
+  <p class="muted">
+    Store tenant SMTP settings on the server. Do not put host or passwords in metadata JSON. Not live-verified until a send smoke test succeeds.
+  </p>
+  <label>
+    Host
+    <input [ngModel]="smtpHost()" (ngModelChange)="smtpHost.set($event)" placeholder="smtp.example.com" autocomplete="off" />
+  </label>
+  <label>
+    Port
+    <input type="number" [ngModel]="smtpPort()" (ngModelChange)="smtpPort.set($event)" />
+  </label>
+  <label>
+    <input type="checkbox" [ngModel]="smtpUseSsl()" (ngModelChange)="smtpUseSsl.set($event)" />
+    Use SSL/TLS
+  </label>
+  <label>
+    Username
+    <input [ngModel]="smtpUsername()" (ngModelChange)="smtpUsername.set($event)" autocomplete="off" />
+  </label>
+  <label>
+    Password
+    <input type="password" [ngModel]="smtpPassword()" (ngModelChange)="smtpPassword.set($event)" autocomplete="new-password" />
+  </label>
+  <label>
+    From address
+    <input [ngModel]="smtpFromAddress()" (ngModelChange)="smtpFromAddress.set($event)" placeholder="notifications@example.com" autocomplete="off" />
+  </label>
+  <div class="actions">
+    <button type="button" class="btn" (click)="configureSmtp()">Save SMTP configuration</button>
+  </div>
 </section>
 
 <section class="nalva-panel" style="margin-top: 20px;">

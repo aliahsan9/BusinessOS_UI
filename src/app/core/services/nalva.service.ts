@@ -113,6 +113,14 @@ export class NalvaService extends BaseApiService {
     return this.post<NalvaAgentDetail>(`/nalva/agents/${key}/deactivate`, {});
   }
 
+  activateCoreEmployees(): Observable<{ packKey: string; activatedAgents: string[]; activatedWorkflows: string[]; skipped: string[] }> {
+    return this.post('/nalva/workforce/activate-core', {});
+  }
+
+  delegateWorkforce(message: string, startImmediately = true): Observable<Record<string, unknown>> {
+    return this.post('/nalva/workforce/delegate', { message, startImmediately, activateMissingAgents: true });
+  }
+
   configure(key: string, body: Record<string, unknown>): Observable<NalvaAgentDetail> {
     return this.put<NalvaAgentDetail>(`/nalva/agents/${key}`, body);
   }
@@ -341,6 +349,10 @@ export class NalvaService extends BaseApiService {
     return this.get<IntegrationProviderCard[]>('/integrations/marketplace');
   }
 
+  integrationHealth(): Observable<IntegrationHealthDashboard> {
+    return this.get<IntegrationHealthDashboard>('/integrations/health');
+  }
+
   integrationConnections(): Observable<IntegrationConnectionRow[]> {
     return this.get<IntegrationConnectionRow[]>('/integrations/connections');
   }
@@ -371,6 +383,18 @@ export class NalvaService extends BaseApiService {
 
   testIntegration(id: string): Observable<{ performed: boolean; status: string; message: string }> {
     return this.post(`/integrations/connections/${id}/test`, {});
+  }
+
+  configureSmtp(body: {
+    host: string;
+    port: number;
+    useSsl: boolean;
+    username: string;
+    password: string;
+    fromAddress: string;
+    fromDisplayName?: string;
+  }): Observable<IntegrationConnectionRow> {
+    return this.post<IntegrationConnectionRow>('/integrations/smtp/configure', body);
   }
 
   supportOverview(): Observable<SupportOverview> {
@@ -604,6 +628,79 @@ export class NalvaService extends BaseApiService {
     return this.get<BiRecommendation[]>('/nalva/intelligence/recommendations');
   }
 
+  // Phase 8D — Business Autopilot
+  autopilotConfig(): Observable<AutopilotConfig> {
+    return this.get<AutopilotConfig>('/nalva/autopilot/config');
+  }
+
+  saveAutopilotConfig(body: Partial<AutopilotConfigWrite>): Observable<AutopilotConfig> {
+    return this.put<AutopilotConfig>('/nalva/autopilot/config', body);
+  }
+
+  activateAutopilot(body: { mode: string; scenarioKeys?: string[]; activateRecommendedAgents?: boolean }): Observable<AutopilotConfig> {
+    return this.post<AutopilotConfig>('/nalva/autopilot/activate', body);
+  }
+
+  autopilotEmergencyStop(): Observable<AutopilotConfig> {
+    return this.post<AutopilotConfig>('/nalva/autopilot/emergency-stop', {});
+  }
+
+  clearAutopilotEmergencyStop(): Observable<AutopilotConfig> {
+    return this.post<AutopilotConfig>('/nalva/autopilot/emergency-stop/clear', {});
+  }
+
+  pauseAllAutopilotAgents(): Observable<AutopilotConfig> {
+    return this.post<AutopilotConfig>('/nalva/autopilot/agents/pause-all', {});
+  }
+
+  clearAutopilotAgentPauses(): Observable<AutopilotConfig> {
+    return this.post<AutopilotConfig>('/nalva/autopilot/agents/clear-pauses', {});
+  }
+
+  runAutopilotScenario(key: string, dryRun = false): Observable<AutopilotScenarioResult> {
+    return this.post<AutopilotScenarioResult>(`/nalva/autopilot/scenarios/${key}/run?dryRun=${dryRun}`, {});
+  }
+
+  autopilotOps(): Observable<AutopilotOpsSnapshot> {
+    return this.get<AutopilotOpsSnapshot>('/nalva/autopilot/ops');
+  }
+
+  stopAutopilotWorkflow(id: string): Observable<{ stopped: string }> {
+    return this.post<{ stopped: string }>(`/nalva/autopilot/workflows/runs/${id}/stop`, {});
+  }
+
+  retryAutopilotTask(id: string): Observable<{ retried: string }> {
+    return this.post<{ retried: string }>(`/nalva/autopilot/tasks/${id}/retry`, {});
+  }
+
+  autopilotGoals(): Observable<BusinessGoal[]> {
+    return this.get<BusinessGoal[]>('/nalva/autopilot/goals');
+  }
+
+  createAutopilotGoal(body: BusinessGoalWrite): Observable<BusinessGoal> {
+    return this.post<BusinessGoal>('/nalva/autopilot/goals', body);
+  }
+
+  refreshAutopilotGoal(id: string): Observable<BusinessGoal> {
+    return this.post<BusinessGoal>(`/nalva/autopilot/goals/${id}/refresh`, {});
+  }
+
+  deleteAutopilotGoal(id: string): Observable<void> {
+    return this.delete<void>(`/nalva/autopilot/goals/${id}`);
+  }
+
+  autopilotMemory(kind?: string): Observable<BusinessMemory[]> {
+    return this.get<BusinessMemory[]>('/nalva/autopilot/memory', kind ? { kind } : undefined);
+  }
+
+  createAutopilotMemory(body: BusinessMemoryWrite): Observable<BusinessMemory> {
+    return this.post<BusinessMemory>('/nalva/autopilot/memory', body);
+  }
+
+  deleteAutopilotMemory(id: string): Observable<void> {
+    return this.delete<void>(`/nalva/autopilot/memory/${id}`);
+  }
+
   createIntelligenceTask(body: {
     agentKey?: string;
     objective: string;
@@ -628,6 +725,179 @@ export interface IntegrationProviderCard {
   writeOperations: string[];
   connectionStatus: string;
   connectionId?: string;
+  requiredPermissions: string[];
+  lastSuccessfulSynchronization?: string;
+  troubleshootingHint: string;
+  entitlementEnabled: boolean;
+  simulatedLabel?: string;
+}
+
+export interface IntegrationHealthItem {
+  providerKey: string;
+  providerName: string;
+  category: string;
+  connectionStatus: string;
+  connectionId?: string;
+  lastSuccessfulSynchronization?: string;
+  tokenExpiresAt?: string;
+  lastError?: string;
+  credentialsExpired: boolean;
+  needsReconnect: boolean;
+  openDeadLetters: number;
+  recentFailures: number;
+  recentWebhookFailures: number;
+  recoveryInstructions: string;
+}
+
+export interface IntegrationHealthDashboard {
+  connectedCount: number;
+  disconnectedCount: number;
+  needsReauthCount: number;
+  expiredCredentialCount: number;
+  openDeadLetterCount: number;
+  recentApiErrorCount: number;
+  rateLimitWarningCount: number;
+  items: IntegrationHealthItem[];
+  pendingReconnectActions: string[];
+}
+
+export interface AutopilotConfig {
+  id: string;
+  mode: string;
+  isEnabled: boolean;
+  emergencyStop: boolean;
+  objectives: string[];
+  priorities: string[];
+  monthlySalesTarget?: number;
+  marketingBudgetMonthly?: number;
+  spendingLimitPerAction?: number;
+  dailySpendingLimit?: number;
+  inventoryPolicyJson: string;
+  customerServicePolicyJson: string;
+  approvalRequirementsJson: string;
+  workingHoursJson: string;
+  agentResponsibilitiesJson: string;
+  pausedAgentKeys: string[];
+  enabledScenarioKeys: string[];
+  controlledAllowlistTools: string[];
+  allowedMediumTools: string[];
+  timeZoneId: string;
+  notes?: string;
+  lastActivatedAt?: string;
+}
+
+export interface AutopilotConfigWrite {
+  mode?: string;
+  isEnabled?: boolean;
+  objectives?: string[];
+  priorities?: string[];
+  monthlySalesTarget?: number;
+  marketingBudgetMonthly?: number;
+  spendingLimitPerAction?: number;
+  dailySpendingLimit?: number;
+  enabledScenarioKeys?: string[];
+  controlledAllowlistTools?: string[];
+  allowedMediumTools?: string[];
+  workingHoursJson?: string;
+  timeZoneId?: string;
+  notes?: string;
+}
+
+export interface AutopilotScenarioResult {
+  scenarioKey: string;
+  workflowDefinitionId?: string;
+  workflowRunId?: string;
+  status: string;
+  summary: string;
+}
+
+export interface AutopilotOpsItem {
+  id: string;
+  kind: string;
+  title: string;
+  status: string;
+  agentKey?: string;
+  at?: string;
+  detail?: string;
+}
+
+export interface AutopilotOpsSnapshot {
+  mode: string;
+  isEnabled: boolean;
+  emergencyStop: boolean;
+  activeWorkflows: number;
+  runningAgents: number;
+  completedOperations24h: number;
+  pendingApprovals: number;
+  failedExecutions24h: number;
+  upcomingSchedules: number;
+  externalCommunications24h: number;
+  financialOperations24h: number;
+  aiExecutions24h: number;
+  estimatedCostUsd24h: number;
+  pausedAgentKeys: string[];
+  activeRuns: AutopilotOpsItem[];
+  pendingApprovalItems: AutopilotOpsItem[];
+  failedItems: AutopilotOpsItem[];
+  upcoming: AutopilotOpsItem[];
+  recentOutcomes: AutopilotOpsItem[];
+}
+
+export interface BusinessGoal {
+  id: string;
+  name: string;
+  description: string;
+  metricKey: string;
+  targetValue: number;
+  baselineValue?: number;
+  predictedValue?: number;
+  actualValue?: number;
+  unit: string;
+  status: string;
+  periodStartUtc: string;
+  periodEndUtc: string;
+  assignedAgentKeys: string[];
+  recommendedActions: string[];
+  completedActions: string[];
+  outcomeNotes: string;
+  lastMeasuredAt?: string;
+  evidenceLinked: boolean;
+  progressPercent?: number;
+}
+
+export interface BusinessGoalWrite {
+  name: string;
+  description?: string;
+  metricKey: string;
+  targetValue: number;
+  baselineValue?: number;
+  unit?: string;
+  periodStartUtc: string;
+  periodEndUtc: string;
+  assignedAgentKeys?: string[];
+}
+
+export interface BusinessMemory {
+  id: string;
+  kind: string;
+  title: string;
+  content: string;
+  sourceAttribution: string;
+  sourceEntityType?: string;
+  sourceEntityId?: string;
+  expiresAtUtc?: string;
+  isTrusted: boolean;
+  createdAt: string;
+}
+
+export interface BusinessMemoryWrite {
+  kind: string;
+  title: string;
+  content: string;
+  sourceAttribution: string;
+  sourceEntityType?: string;
+  sourceEntityId?: string;
+  expiresAtUtc?: string;
 }
 
 export interface IntegrationConnectionRow {

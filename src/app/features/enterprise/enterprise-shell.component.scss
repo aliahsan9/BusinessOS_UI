@@ -1,9 +1,10 @@
 .enterprise-shell {
-  --enterprise-ink: #14212b;
-  --enterprise-muted: #5b6b76;
-  --enterprise-line: rgba(20, 33, 43, 0.12);
-  --enterprise-accent: #0f6e56;
-  --enterprise-surface: #f3f6f4;
+  --enterprise-ink: var(--color-text, var(--text-color));
+  --enterprise-muted: var(--color-text-muted, var(--text-muted-color));
+  --enterprise-line: var(--color-border, var(--border-color));
+  --enterprise-accent: var(--color-primary, var(--primary-color));
+  --enterprise-surface: var(--color-surface, var(--surface-color));
+  --enterprise-panel: color-mix(in srgb, var(--color-surface, var(--surface-color)) 92%, var(--color-primary, var(--primary-color)) 8%);
   max-width: 1100px;
   margin: 0 auto;
   padding: 1.5rem 1.25rem 3rem;
@@ -22,34 +23,49 @@
   text-transform: uppercase;
   letter-spacing: 0.08em;
   font-size: 0.75rem;
+  font-weight: 600;
   color: var(--enterprise-muted);
   margin: 0 0 0.35rem;
 }
 
 h1 {
   margin: 0;
-  font-size: clamp(1.75rem, 3vw, 2.4rem);
+  font-size: clamp(1.5rem, 3vw, 2.2rem);
   line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--enterprise-ink);
 }
 
 .lede,
 .muted {
   color: var(--enterprise-muted);
+  line-height: 1.5;
 }
 
 .locked-panel,
 .panel {
-  background: var(--enterprise-surface);
+  background: var(--enterprise-panel);
   border: 1px solid var(--enterprise-line);
-  border-radius: 18px;
+  border-radius: var(--radius-lg, 18px);
   padding: 1.25rem;
+  box-shadow: var(--shadow-sm);
+}
+
+.locked-panel h2,
+.panel h2,
+.panel h3 {
+  color: var(--enterprise-ink);
 }
 
 .tabs {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 0.5rem;
   margin-bottom: 1rem;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 0.25rem;
+  scrollbar-width: thin;
 }
 
 .tabs button,
@@ -58,11 +74,14 @@ h1 {
 .form-grid button,
 .actions button {
   border: 1px solid var(--enterprise-line);
-  background: #fff;
+  background: var(--enterprise-surface);
   color: var(--enterprise-ink);
   border-radius: 999px;
-  padding: 0.45rem 0.9rem;
+  padding: 0.55rem 0.95rem;
+  min-height: 44px;
   cursor: pointer;
+  white-space: nowrap;
+  font: inherit;
 }
 
 .tabs button.active,
@@ -71,11 +90,19 @@ h1 {
 .form-grid button {
   background: var(--enterprise-accent);
   border-color: var(--enterprise-accent);
-  color: #fff;
+  color: var(--text-on-primary-color, #fff);
+}
+
+a.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  min-height: 44px;
 }
 
 .actions .danger {
-  color: #8a1f1f;
+  color: var(--danger-color, #ef4444);
 }
 
 .form-row,
@@ -88,10 +115,16 @@ h1 {
 
 input {
   border: 1px solid var(--enterprise-line);
-  border-radius: 10px;
-  padding: 0.55rem 0.75rem;
+  border-radius: var(--radius-md, 10px);
+  padding: 0.65rem 0.75rem;
   min-width: 160px;
-  background: #fff;
+  background: var(--enterprise-surface);
+  color: var(--enterprise-ink);
+  font: inherit;
+}
+
+input::placeholder {
+  color: var(--enterprise-muted);
 }
 
 ul {
@@ -106,6 +139,7 @@ li {
   gap: 0.75rem;
   padding: 0.7rem 0;
   border-bottom: 1px solid var(--enterprise-line);
+  align-items: baseline;
 }
 
 .tag {
@@ -114,16 +148,26 @@ li {
   font-size: 0.75rem;
   padding: 0.1rem 0.45rem;
   border-radius: 999px;
-  background: rgba(15, 110, 86, 0.12);
+  background: color-mix(in srgb, var(--enterprise-accent) 14%, transparent);
   color: var(--enterprise-accent);
 }
 
 .error {
-  color: #8a1f1f;
+  color: var(--danger-color, #ef4444);
 }
 
 .link-quiet {
   color: var(--enterprise-muted);
+  text-decoration: none;
+  font-weight: 500;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.link-quiet:hover {
+  color: var(--enterprise-accent);
+  text-decoration: underline;
 }
 
 .check {
@@ -138,7 +182,30 @@ li {
 }
 
 @media (max-width: 720px) {
+  .enterprise-shell {
+    padding: 1rem 0.85rem 2.5rem;
+  }
+
+  .enterprise-shell__header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .form-row,
+  .form-grid {
+    flex-direction: column;
+  }
+
+  input,
+  .form-row button,
+  .form-grid button,
+  .btn-primary {
+    min-width: 0;
+    width: 100%;
+  }
+
   li {
     flex-direction: column;
+    align-items: flex-start;
   }
 }

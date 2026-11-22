@@ -24,7 +24,6 @@ export class NavbarComponent {
     { label: 'Home', route: '/', icon: 'bi-house' },
     { label: 'About', route: '/about', icon: 'bi-building' },
     { label: 'Services', route: '/services', icon: 'bi-layers' },
-    { label: 'Pricing', route: '/pricing', icon: 'bi-tag' },
     { label: 'Security', route: '/security', icon: 'bi-shield-lock' },
     { label: 'Demo', route: '/demo', icon: 'bi-play-circle' },
     { label: 'FAQ', route: '/faq', icon: 'bi-question-circle' },

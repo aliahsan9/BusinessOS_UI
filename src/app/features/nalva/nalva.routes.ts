@@ -49,6 +49,7 @@ export const NALVA_ROUTES: Routes = [
       { path: 'audit-history', loadComponent: () => import('./audit-history.component').then((m) => m.NalvaAuditHistoryComponent), title: 'Audit history | BusinessOS' },
       { path: 'analytics', loadComponent: () => import('./analytics.component').then((m) => m.NalvaAnalyticsComponent), title: 'AI analytics | BusinessOS' },
       { path: 'settings', loadComponent: () => import('./settings.component').then((m) => m.NalvaSettingsComponent), title: 'AI settings | BusinessOS' },
+      { path: 'autopilot', loadComponent: () => import('./autopilot.component').then((m) => m.NalvaAutopilotComponent), title: 'Business Autopilot | BusinessOS' },
     ],
   },
 ];

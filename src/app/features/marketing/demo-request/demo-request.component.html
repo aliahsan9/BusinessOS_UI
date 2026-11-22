@@ -20,8 +20,8 @@
         <li>AI agents with approval policies</li>
       </ul>
       <p>
-        Prefer self-serve? <a routerLink="/auth/register">Start a free trial</a> or
-        review <a routerLink="/pricing">public pricing</a>.
+        Prefer self-serve? <a routerLink="/auth/register">Start a free trial</a>.
+        Plans and billing are available after you sign in.
       </p>
     </div>
 
@@ -29,7 +29,7 @@
       <div class="demo-page__success">
         <h2>Request received</h2>
         <p>Thanks — we stored your demo request and will reply by email. Marketing email is only sent if you opted in.</p>
-        <a routerLink="/pricing" class="mkt-btn mkt-btn--primary">View pricing</a>
+        <a routerLink="/auth/register" class="mkt-btn mkt-btn--primary">Start free trial</a>
       </div>
     } @else {
       <form class="demo-page__form" [formGroup]="form" (ngSubmit)="submit()">

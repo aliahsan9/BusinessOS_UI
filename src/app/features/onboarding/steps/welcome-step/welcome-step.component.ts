@@ -21,12 +21,12 @@ export class WelcomeStepComponent {
   readonly resumeLater = output<void>();
 
   readonly features = [
-    { icon: 'bi-handshake', title: 'Customer Management', description: 'Organize contacts, track relationships, and view customer analytics.' },
-    { icon: 'bi-clipboard', title: 'Project Management', description: 'Manage projects as orders with status tracking and revenue insights.' },
-    { icon: 'bi-check-circle', title: 'Tasks', description: 'Break projects into line-item tasks with quantities and pricing.' },
-    { icon: 'bi-receipt', title: 'Invoices', description: 'Generate invoices, track payments, and monitor outstanding balances.' },
-    { icon: 'bi-cash-stack', title: 'Expenses', description: 'Record and categorize business expenses with vendor tracking.' },
-    { icon: 'bi-graph-up', title: 'Analytics', description: 'Visualize revenue, profit, and operational KPIs in real time.' },
-    { icon: 'bi-file-earmark-text', title: 'Reports', description: 'Export professional PDF reports for stakeholders and accounting.' },
+    { icon: 'bi-box-seam', title: 'Products & stock', description: 'Keep your catalog and stock levels up to date in one place.' },
+    { icon: 'bi-handshake', title: 'Customers', description: 'Save customer names, phones, and purchase history.' },
+    { icon: 'bi-cart-check', title: 'Sales & orders', description: 'Record sales, track order status, and see what is owed.' },
+    { icon: 'bi-receipt', title: 'Invoices & payments', description: 'Send invoices and record cash, bank, or mobile payments.' },
+    { icon: 'bi-truck', title: 'Suppliers & buying', description: 'Create purchase orders and receive stock from suppliers.' },
+    { icon: 'bi-cash-stack', title: 'Expenses', description: 'Record rent, utilities, and other business costs.' },
+    { icon: 'bi-graph-up', title: 'Reports', description: 'See sales, profit, and stock health without spreadsheets.' },
   ];
 }

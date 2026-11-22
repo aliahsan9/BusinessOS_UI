@@ -135,6 +135,14 @@ export const API_ENDPOINTS = {
     base: '/settings',
     businessProfile: '/settings/business-profile',
   },
+  dataImports: {
+    preview: '/data-imports/preview',
+    preflight: '/data-imports/preflight',
+    commit: '/data-imports/commit',
+    history: '/data-imports/history',
+    template: (entityType: string) => `/data-imports/templates/${entityType}`,
+    failedRows: (batchId: string) => `/data-imports/${batchId}/failed-rows`,
+  },
   onboarding: {
     status: '/onboarding/status',
     saveProgress: '/onboarding/save-progress',

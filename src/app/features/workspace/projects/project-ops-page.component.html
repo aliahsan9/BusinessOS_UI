@@ -9,7 +9,7 @@
     @case ('projects') {
       <form class="workspace-form" (ngSubmit)="saveProject()">
         <input class="form-control" placeholder="Project name" required [(ngModel)]="project.name" name="name" />
-        <input class="form-control" placeholder="Customer id" [(ngModel)]="project.customerId" name="customer" />
+        <input class="form-control" placeholder="Customer reference (optional)" [(ngModel)]="project.customerId" name="customer" />
         <input class="form-control" type="number" placeholder="Budget" [(ngModel)]="project.budget" name="budget" />
         <input class="form-control" type="date" [(ngModel)]="project.deadline" name="deadline" />
         <select class="form-select" [(ngModel)]="project.workflow" name="workflow"><option>General</option><option>Software</option></select>
@@ -22,8 +22,11 @@
           <tbody>
             @for (row of projects(); track row.id) {
               <tr>
-                <td>{{ row.name }}</td><td>{{ row.status }}</td><td>{{ row.workflow }}</td><td>{{ row.budget | appCurrency }}</td>
-                <td><button type="button" class="btn btn-link" (click)="selectProject(row.id)">Open</button></td>
+                <td data-label="Name">{{ row.name }}</td>
+                <td data-label="Status">{{ row.status }}</td>
+                <td data-label="Workflow">{{ row.workflow }}</td>
+                <td data-label="Budget">{{ row.budget | appCurrency }}</td>
+                <td data-label=""><button type="button" class="btn btn-link" (click)="selectProject(row.id)">Open</button></td>
               </tr>
             }
           </tbody>
@@ -56,9 +59,12 @@
       }
     }
     @case ('tasks') {
-      <select class="form-select workspace-form" [ngModel]="selectedId()" (ngModelChange)="selectProject($event)" name="project">
-        @for (row of projects(); track row.id) { <option [value]="row.id">{{ row.name }}</option> }
-      </select>
+      <label class="workspace-project-picker">
+        <span>Project</span>
+        <select class="form-select" [ngModel]="selectedId()" (ngModelChange)="selectProject($event)" name="project">
+          @for (row of projects(); track row.id) { <option [value]="row.id">{{ row.name }}</option> }
+        </select>
+      </label>
       <form class="workspace-form" (ngSubmit)="saveTask()">
         <input class="form-control" placeholder="Task" required [(ngModel)]="task.title" name="title" />
         <select class="form-select" [(ngModel)]="task.stage" name="stage">
@@ -67,6 +73,7 @@
         <select class="form-select" [(ngModel)]="task.taskKind" name="kind"><option>Task</option><option>Bug</option><option>Feature</option></select>
         <button class="btn btn-primary" type="submit" [disabled]="saving()">Add task</button>
       </form>
+      <p class="kanban__hint">Columns stack on phones — scroll to see each stage.</p>
       <div class="kanban">
         @for (stage of stages; track stage) {
           <section class="kanban__col">
@@ -74,7 +81,8 @@
             @for (task of tasksIn(stage); track task.id) {
               <article class="kanban__card">
                 <strong>{{ task.title }}</strong>
-                <select class="form-select form-select-sm" [ngModel]="task.stage" (ngModelChange)="moveTask(task, $event)" [name]="'stage' + task.id">
+                <label class="visually-hidden" [attr.for]="'stage' + task.id">Move task</label>
+                <select class="form-select form-select-sm" [id]="'stage' + task.id" [ngModel]="task.stage" (ngModelChange)="moveTask(task, $event)" [name]="'stage' + task.id">
                   @for (option of stages; track option) { <option [value]="option">{{ option }}</option> }
                 </select>
               </article>
@@ -89,19 +97,22 @@
         <button class="btn btn-outline-primary" type="button" [disabled]="saving()" (click)="stop()">Stop timer</button>
       </div>
       <form class="workspace-form" (ngSubmit)="saveTime()">
-        <input class="form-control" type="number" min="0.01" [(ngModel)]="entry.hours" name="hours" />
+        <input class="form-control" type="number" min="0.01" placeholder="Hours" [(ngModel)]="entry.hours" name="hours" />
         <label class="form-check"><input type="checkbox" [(ngModel)]="entry.isBillable" name="billable" /> Billable</label>
         <input class="form-control" placeholder="Notes" [(ngModel)]="entry.notes" name="notes" />
         <button class="btn btn-primary" type="submit" [disabled]="saving()">Add time</button>
       </form>
       <div class="bos-table-wrapper">
         <table class="bos-table bos-table--compact">
-          <thead><tr><th>User</th><th>Hours</th><th>Billable</th><th>Status</th><th></th></tr></thead>
+          <thead><tr><th>Team member</th><th>Hours</th><th>Billable</th><th>Status</th><th></th></tr></thead>
           <tbody>
             @for (row of time(); track row.id) {
               <tr>
-                <td>{{ row.userId }}</td><td>{{ row.hours }}</td><td>{{ row.isBillable ? 'Yes' : 'No' }}</td><td>{{ row.status }}</td>
-                <td>@if (row.status !== 'Approved') { <button type="button" class="btn btn-link" (click)="approve(row)">Approve</button> }</td>
+                <td data-label="Team member">{{ row.userId }}</td>
+                <td data-label="Hours">{{ row.hours }}</td>
+                <td data-label="Billable">{{ row.isBillable ? 'Yes' : 'No' }}</td>
+                <td data-label="Status">{{ row.status }}</td>
+                <td data-label="">@if (row.status !== 'Approved') { <button type="button" class="btn btn-link" (click)="approve(row)">Approve</button> }</td>
               </tr>
             }
           </tbody>

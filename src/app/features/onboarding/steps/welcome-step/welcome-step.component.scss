@@ -11,14 +11,15 @@
 
 .feature-card {
   padding: 1.25rem;
-  border-radius: var(--bos-radius-lg, 12px);
-  border: 1px solid var(--bos-border-color, rgba(0, 0, 0, 0.08));
-  background: var(--bos-surface-elevated, #fff);
+  border-radius: var(--bos-radius-lg, var(--radius-lg, 12px));
+  border: 1px solid var(--bos-border-color, var(--border-color));
+  background: var(--bos-surface-elevated, var(--surface-color));
+  box-shadow: var(--shadow-sm);
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 
   &:hover {
     transform: translateY(-2px);
-    box-shadow: var(--bos-shadow-md, 0 4px 12px rgba(0, 0, 0, 0.08));
+    box-shadow: var(--bos-shadow-md, var(--shadow-md));
   }
 
   &__icon {
@@ -30,12 +31,20 @@
   h3 {
     font-size: 1rem;
     margin: 0 0 0.5rem;
+    color: var(--bos-text, var(--text-color));
   }
 
   p {
     margin: 0;
     font-size: 0.875rem;
-    color: var(--bos-text-muted, #64748b);
+    color: var(--bos-text-muted, var(--text-muted-color));
     line-height: 1.5;
+  }
+}
+
+@media (max-width: 768px) {
+  .onboarding-step--welcome .onboarding-step__grid {
+    margin: 1.25rem 0;
+    grid-template-columns: 1fr;
   }
 }

@@ -23,12 +23,6 @@ export const routes: Routes = [
     title: 'Contact | BusinessOS',
   },
   {
-    path: 'pricing',
-    loadComponent: () =>
-      import('./features/marketing/public-pricing/public-pricing.component').then((m) => m.PublicPricingComponent),
-    title: 'Pricing | BusinessOS',
-  },
-  {
     path: 'demo',
     loadComponent: () =>
       import('./features/marketing/demo-request/demo-request.component').then((m) => m.DemoRequestComponent),

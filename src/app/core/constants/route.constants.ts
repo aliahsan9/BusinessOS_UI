@@ -145,6 +145,7 @@ export const ROUTES = {
     base: '/settings',
     hub: '/settings',
     appearance: '/settings/appearance',
+    importData: '/settings/import-data',
   },
   admin: {
     base: '/admin',
@@ -212,6 +213,7 @@ export const ROUTES = {
     history: '/nalva/history',
     analytics: '/nalva/analytics',
     settings: '/nalva/settings',
+    autopilot: '/nalva/autopilot',
     command: '/nalva/command',
     workforce: '/nalva/workforce',
     marketing: {

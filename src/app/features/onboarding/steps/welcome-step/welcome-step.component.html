@@ -1,9 +1,10 @@
 <div class="onboarding-step onboarding-step--welcome">
   <div class="onboarding-step__hero">
-    <span class="onboarding-step__badge">Step 1 of 8</span>
+    <span class="onboarding-step__badge">Step 1 of 9</span>
     <h1>Welcome to BusinessOS</h1>
     <p class="onboarding-step__lead">
-      Your all-in-one platform to manage customers, projects, tasks, invoices, expenses, and business insights.
+      Run your shop from one place — products, stock, customers, sales, purchases, invoices, expenses, and insights.
+      We will guide you through setup, Excel import, and your plan limits.
     </p>
   </div>
 
@@ -17,7 +18,10 @@
     }
   </div>
 
-  <p><a [routerLink]="agencySetup">Set up a software agency</a></p>
+  <p class="onboarding-step__note">
+    Building a software agency instead?
+    <a [routerLink]="agencySetup">Open the agency setup path</a>
+  </p>
 
   <div class="onboarding-step__actions">
     <app-button label="Get Started" (clicked)="next.emit()" />

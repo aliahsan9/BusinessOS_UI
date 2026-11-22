@@ -9,9 +9,11 @@
 
 .analytics-card {
   padding: 1.25rem;
-  border-radius: var(--bos-radius-lg, 12px);
-  border: 1px solid var(--bos-border-color, rgba(0, 0, 0, 0.08));
-  background: var(--bos-surface-elevated, #fff);
+  border-radius: var(--bos-radius-lg, var(--radius-lg, 12px));
+  border: 1px solid var(--bos-border-color, var(--border-color));
+  background: var(--bos-surface-elevated, var(--surface-color));
+  box-shadow: var(--shadow-sm);
+  color: var(--bos-text, var(--text-color));
 
   &__icon {
     font-size: 1.5rem;
@@ -22,12 +24,19 @@
   h3 {
     margin: 0 0 0.5rem;
     font-size: 1rem;
+    color: var(--bos-text, var(--text-color));
   }
 
   p {
     margin: 0;
     font-size: 0.875rem;
-    color: var(--bos-text-muted, #64748b);
+    color: var(--bos-text-muted, var(--text-muted-color));
     line-height: 1.5;
+  }
+}
+
+@media (max-width: 768px) {
+  .analytics-grid {
+    grid-template-columns: 1fr;
   }
 }

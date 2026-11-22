@@ -1,0 +1,32 @@
+<section class="onboarding-step">
+  <h1>{{ title() }}</h1>
+  <p class="onboarding-step__lead">{{ lead() }}</p>
+
+  @if (bullets().length) {
+    <ul class="onboarding-step__list">
+      @for (item of bullets(); track item) {
+        <li>{{ item }}</li>
+      }
+    </ul>
+  }
+
+  @if (optionalNote()) {
+    <p class="onboarding-step__note">{{ optionalNote() }}</p>
+  }
+
+  @if (links().length) {
+    <div class="onboarding-step__links">
+      @for (link of links(); track link.route) {
+        <a [routerLink]="link.route" target="_blank" rel="noopener">{{ link.label }} ↗</a>
+      }
+    </div>
+  }
+
+  <div class="onboarding-step__actions">
+    <app-button type="button" label="Back" [variant]="ButtonVariant.Secondary" (clicked)="back.emit()" />
+    @if (showSkip()) {
+      <app-button type="button" label="Skip for now" [variant]="ButtonVariant.Ghost" (clicked)="skipStep.emit()" />
+    }
+    <app-button type="button" [label]="primaryLabel()" (clicked)="next.emit()" />
+  </div>
+</section>

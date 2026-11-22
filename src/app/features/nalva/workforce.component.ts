@@ -30,6 +30,7 @@ export class NalvaWorkforceComponent implements OnInit {
   readonly loading = signal(true);
   readonly planning = signal(false);
   readonly starting = signal(false);
+  readonly activatingCore = signal(false);
   readonly error = signal<string | null>(null);
   readonly notice = signal<string | null>(null);
 
@@ -48,6 +49,23 @@ export class NalvaWorkforceComponent implements OnInit {
       error: (err: ApiError) => {
         this.error.set(err.detail || err.title || 'Workforce board could not be loaded.');
         this.loading.set(false);
+      },
+    });
+  }
+
+  activateCore(): void {
+    if (this.activatingCore()) return;
+    this.activatingCore.set(true);
+    this.error.set(null);
+    this.api.activateCoreEmployees().subscribe({
+      next: (result) => {
+        this.activatingCore.set(false);
+        this.notice.set(`Activated: ${result.activatedAgents.join(', ') || 'none'}.`);
+        this.load();
+      },
+      error: (err: ApiError) => {
+        this.error.set(err.detail || err.title || 'Could not activate core employees.');
+        this.activatingCore.set(false);
       },
     });
   }

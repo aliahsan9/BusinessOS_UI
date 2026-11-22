@@ -23,6 +23,7 @@
       @if (leads().length === 0) {
         <app-empty-state icon="bi-funnel" title="No leads" description="Create a lead to start the pipeline." />
       }
+      <p class="kanban__hint">Stages stack on small screens — scroll down to see each stage.</p>
       <div class="kanban">
         @for (stage of stages(); track stage.id) {
           <section class="kanban__col">
@@ -30,11 +31,13 @@
             @for (lead of leadsIn(stage.id); track lead.id) {
               <article class="kanban__card">
                 <strong>{{ lead.name }}</strong>
+                @if (lead.companyName) { <div class="text-muted">{{ lead.companyName }}</div> }
                 <div>{{ lead.estimatedValue | appCurrency }}</div>
-                <select class="form-select form-select-sm" [ngModel]="lead.stageId" (ngModelChange)="move(lead, $event)" [name]="'move' + lead.id">
+                <label class="visually-hidden" [attr.for]="'move' + lead.id">Move to stage</label>
+                <select class="form-select form-select-sm" [id]="'move' + lead.id" [ngModel]="lead.stageId" (ngModelChange)="move(lead, $event)" [name]="'move' + lead.id">
                   @for (option of stages(); track option.id) { <option [value]="option.id">{{ option.name }}</option> }
                 </select>
-                @if (!lead.customerId) { <button type="button" class="btn btn-link" (click)="convert(lead)">Convert</button> }
+                @if (!lead.customerId) { <button type="button" class="btn btn-link" (click)="convert(lead)">Convert to customer</button> }
               </article>
             }
           </section>
@@ -44,9 +47,9 @@
     @case ('deals') {
       <form class="workspace-form" (ngSubmit)="saveDeal()">
         <input class="form-control" placeholder="Deal title" required [(ngModel)]="deal.title" name="title" />
-        <input class="form-control" placeholder="Customer id" [(ngModel)]="deal.customerId" name="customerId" />
-        <input class="form-control" type="number" [(ngModel)]="deal.value" name="value" />
-        <input class="form-control" type="number" min="0" max="100" [(ngModel)]="deal.probability" name="probability" />
+        <input class="form-control" placeholder="Customer reference (optional)" [(ngModel)]="deal.customerId" name="customerId" />
+        <input class="form-control" type="number" placeholder="Deal value" [(ngModel)]="deal.value" name="value" />
+        <input class="form-control" type="number" min="0" max="100" placeholder="Win chance %" [(ngModel)]="deal.probability" name="probability" />
         <button class="btn btn-primary" type="submit" [disabled]="saving()">Add deal</button>
       </form>
       <div class="bos-table-wrapper">
@@ -55,8 +58,11 @@
           <tbody>
             @for (deal of deals(); track deal.id) {
               <tr>
-                <td>{{ deal.title }}</td><td>{{ deal.value | appCurrency }}</td><td>{{ deal.probability }}%</td><td>{{ deal.status }}</td>
-                <td>@if (deal.status !== 'Won') { <button type="button" class="btn btn-link" (click)="win(deal)">Mark won</button> }</td>
+                <td data-label="Deal">{{ deal.title }}</td>
+                <td data-label="Value">{{ deal.value | appCurrency }}</td>
+                <td data-label="Probability">{{ deal.probability }}%</td>
+                <td data-label="Status">{{ deal.status }}</td>
+                <td data-label="">@if (deal.status !== 'Won') { <button type="button" class="btn btn-link" (click)="win(deal)">Mark won</button> }</td>
               </tr>
             }
           </tbody>
@@ -89,7 +95,7 @@
         <button class="btn btn-primary" type="submit" [disabled]="saving()">Save segment</button>
       </form>
       <form class="workspace-form" (ngSubmit)="saveInteraction()">
-        <input class="form-control" placeholder="Customer id" required [(ngModel)]="interaction.customerId" name="customer" />
+        <input class="form-control" placeholder="Customer reference" required [(ngModel)]="interaction.customerId" name="customer" />
         <select class="form-select" [(ngModel)]="interaction.channel" name="channel">
           <option>Email</option><option>Call</option><option>Meeting</option><option>Note</option><option>FollowUp</option>
         </select>

@@ -1,4 +1,15 @@
 <main class="dash">
+  @if (showContinueSetup()) {
+    <app-alert
+      variant="info"
+      message="Finish setting up your shop — import Excel data, review your plan, then open a populated dashboard."
+      [dismissible]="false"
+    />
+    <p class="dash__setup-banner">
+      <a [routerLink]="routes.onboarding.wizard">Continue setup →</a>
+    </p>
+  }
+
   <header class="dash__header">
     <div class="dash__intro">
       <h1 class="dash__title">{{ greeting() }}</h1>

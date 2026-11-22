@@ -33,6 +33,7 @@ export class NalvaShellComponent {
     { label: 'History', route: ROUTES.nalva.history },
     { label: 'Audit history', route: ROUTES.nalva.base + '/audit-history' },
     { label: 'Analytics', route: ROUTES.nalva.analytics },
+    { label: 'Autopilot', route: ROUTES.nalva.autopilot },
     { label: 'Settings', route: ROUTES.nalva.settings },
   ];
 }

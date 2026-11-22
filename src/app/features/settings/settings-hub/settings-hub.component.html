@@ -27,6 +27,15 @@
     <div class="settings-hub__content">
       @switch (activeTab()) {
         @case ('general') {
+          <app-card title="Import data" subtitle="Bulk import catalog and CRM records from CSV.">
+            <p>Upload products, customers, suppliers, or categories with column mapping and validation.</p>
+            <div class="form-actions">
+              <a [routerLink]="routes.settings.importData" class="settings-hub__appearance-link">
+                Open Import data →
+              </a>
+            </div>
+          </app-card>
+
           <app-card title="General Settings">
             <form [formGroup]="settingsForm" (ngSubmit)="saveSettings()">
               <div class="form-grid">

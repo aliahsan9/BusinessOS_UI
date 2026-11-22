@@ -7,7 +7,7 @@
       <div class="progress-bar" role="progressbar" [attr.aria-valuenow]="progressPercent()" aria-valuemin="0" aria-valuemax="100">
         <div class="progress-bar__fill" [style.width.%]="progressPercent()"></div>
       </div>
-      <span class="progress-label">{{ stepLabels[currentStep() - 1] }} · {{ progressPercent() }}%</span>
+      <span class="progress-label">Step {{ currentStep() }} of {{ totalSteps }} · {{ stepLabels[currentStep() - 1] }} · {{ progressPercent() }}%</span>
     </div>
     <nav class="onboarding-wizard__steps" aria-label="Onboarding steps">
       @for (label of stepLabels; track label; let i = $index) {
@@ -41,41 +41,116 @@
         />
       }
       @case (3) {
-        <app-customer-step
+        <app-guide-step
+          title="Warehouses & branches"
+          lead="Most shops start with one warehouse (your main stock room). Branches are for multi-location businesses on Enterprise."
+          [bullets]="[
+            'Create a default warehouse so stock has a home.',
+            'You can add more warehouses later under Inventory.',
+            'Branches stay locked until your plan includes multi-branch.'
+          ]"
+          [links]="[
+            { label: 'Open warehouses', route: routes.warehouses },
+            { label: 'View subscription limits', route: routes.subscription.base }
+          ]"
+          optionalNote="Optional — skip if you will set stock during product import."
+          primaryLabel="I’ve set this up / Continue"
           (next)="goToStep(4)"
           (back)="goToStep(2)"
           (skipStep)="skipCurrentStep()"
         />
       }
       @case (4) {
-        <app-project-step
+        <app-guide-step
+          title="Add product categories"
+          lead="Categories keep your catalogue tidy — e.g. Mobiles, Accessories, Chargers. Import them from Excel or create a few now."
+          [bullets]="[
+            'Start with 3–8 categories that match how you organise shelves.',
+            'Products you import later must use these category names exactly.',
+            'Pakistani tip: use clear Urdu/English names your staff already use.'
+          ]"
+          [links]="[
+            { label: 'Manage categories', route: routes.products.categories.list },
+            { label: 'Import categories from Excel', route: routes.settings.importData }
+          ]"
+          primaryLabel="Categories ready / Continue"
           (next)="goToStep(5)"
           (back)="goToStep(3)"
           (skipStep)="skipCurrentStep()"
         />
       }
       @case (5) {
-        <app-task-step
+        <app-guide-step
+          title="Import your existing data"
+          lead="Upload CSV or Excel for products, customers, suppliers, and historical sales. We show your plan capacity before anything is saved."
+          [bullets]="[
+            'Download a template, paste your sheet, map columns, then preview.',
+            'Free plan: 50 products / 25 customers — upgrade if you need more.',
+            'Historical sales do not re-deduct stock; set opening stock on products.',
+            'Invalid rows are never discarded silently — download the failed-row report.'
+          ]"
+          [links]="[{ label: 'Open Import data', route: routes.settings.importData }]"
+          optionalNote="You can finish importing later from Settings → Import data."
+          primaryLabel="Import done / Continue"
           (next)="goToStep(6)"
           (back)="goToStep(4)"
           (skipStep)="skipCurrentStep()"
         />
       }
       @case (6) {
-        <app-invoice-step
+        <app-guide-step
+          title="Review your plan & usage"
+          lead="BusinessOS enforces plan limits on the server. Check how many products and customers you can still add before a large import."
+          [bullets]="[
+            'Free, Starter, Professional, and Enterprise plans share one entitlement source of truth.',
+            'Expired or cancelled subscriptions block new creates until you renew.',
+            'Upgrades take effect immediately for the next import or create.'
+          ]"
+          [links]="[{ label: 'Open billing & subscription', route: routes.subscription.base }]"
+          primaryLabel="Plan reviewed / Continue"
           (next)="goToStep(7)"
           (back)="goToStep(5)"
           (skipStep)="skipCurrentStep()"
         />
       }
       @case (7) {
-        <app-analytics-intro-step
+        <app-guide-step
+          title="Activate your AI shop team (optional)"
+          lead="AI assistants can help with stock questions, summaries, and drafting — with human approval defaults. Skip if you are not ready."
+          [bullets]="[
+            'Start with read-only suggestions until you trust the results.',
+            'AI request limits reset each billing period on paid plans.',
+            'You can turn AI off anytime in Settings.'
+          ]"
+          [links]="[
+            { label: 'Open AI workspace', route: routes.ai.workspace },
+            { label: 'Agency AI setup (advanced)', route: '/onboarding/agency' }
+          ]"
+          optionalNote="Optional — you can enter the dashboard without activating AI."
+          primaryLabel="Continue"
           (next)="goToStep(8)"
           (back)="goToStep(6)"
           (skipStep)="skipCurrentStep()"
         />
       }
       @case (8) {
+        <app-guide-step
+          title="Connect integrations (optional)"
+          lead="WhatsApp, email, Google, and payment gateways can be connected later. Nothing here is required to start selling."
+          [bullets]="[
+            'Payment providers need API credentials from your bank/provider.',
+            'Email invites need SMTP configured by your administrator.',
+            'Storefront and Google Business connectors show honest “not connected” states until set up.'
+          ]"
+          [links]="[{ label: 'Open settings hub', route: routes.settings.hub }]"
+          optionalNote="Optional — skip to finish onboarding and use your dashboard."
+          primaryLabel="Skip integrations / Continue"
+          (next)="goToStep(9)"
+          (back)="goToStep(7)"
+          (skipStep)="skipCurrentStep()"
+        />
+      }
+      @case (9) {
         <app-completion-step (finish)="completeOnboarding()" />
       }
     }

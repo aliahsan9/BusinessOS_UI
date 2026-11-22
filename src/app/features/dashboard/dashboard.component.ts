@@ -34,6 +34,7 @@ import { AppAlertComponent } from '../../shared/components/app-alert/app-alert.c
 import { AppEmptyStateComponent } from '../../shared/components/app-empty-state/app-empty-state.component';
 import { DashboardExperienceComponent } from '../experience/dashboard-experience.component';
 import { DashboardCopilotComponent } from '../../shared/components/ai-assistant/dashboard-copilot/dashboard-copilot.component';
+import { OnboardingService } from '../../core/services/onboarding.service';
 
 type StatusTone = 'pending' | 'processing' | 'shipped' | 'delivered' | 'cancelled' | 'neutral';
 type SparkDirection = 'up' | 'down' | 'flat';
@@ -80,6 +81,8 @@ const DONUT_CIRCUMFERENCE = 2 * Math.PI * DONUT_RADIUS;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DashboardComponent implements OnInit {
+  private readonly onboardingService = inject(OnboardingService);
+  readonly showContinueSetup = signal(false);
   private readonly dashboardState = inject(DashboardStateService);
   private readonly orderService = inject(OrderService);
   private readonly authService = inject(AuthService);
@@ -569,6 +572,10 @@ export class DashboardComponent implements OnInit {
     this.loadRecentOrders();
     // Notifications are initialized by app-navbar; skip duplicate refresh here.
     this.syncChartHeight();
+    this.onboardingService.getStatus().subscribe({
+      next: (status) => this.showContinueSetup.set(status.shouldShowWizard),
+      error: () => this.showContinueSetup.set(false),
+    });
   }
 
   @HostListener('window:resize')
