@@ -2,7 +2,7 @@
 
 The Angular app for BusinessOS. One workspace where a business runs stock, sales, customers, money, and the team — and asks **Navla** about that same data.
 
-<img width="1890" height="860" alt="BusinessOS landing page" src="https://github.com/user-attachments/assets/7c89a4b7-075d-4756-a158-96cef4f1a8d9" />
+<img width="1920" height="1080" alt="business_os" src="https://github.com/user-attachments/assets/69688b96-800c-484c-80c1-55c673dadea3" />
 
 A sale updates the order, the stock count, and the cash picture together. Each person sees only the modules their role allows. Numbers on the dashboard come from the tenant’s own records, and Navla quotes those records instead of inventing them.
 
