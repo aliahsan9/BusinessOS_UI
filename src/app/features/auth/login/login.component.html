@@ -23,10 +23,18 @@
         id="loginEmail"
         type="email"
         class="form-control auth-input"
+        [class.is-invalid]="form.controls.email.invalid && form.controls.email.touched"
         formControlName="email"
         placeholder="you@company.com"
         autocomplete="email"
+        [attr.aria-invalid]="form.controls.email.invalid && form.controls.email.touched"
+        aria-describedby="loginEmailError"
       />
+      @if (getFieldError(form.controls.email, 'Email'); as emailError) {
+        <div id="loginEmailError" class="invalid-feedback d-block" role="alert">
+          {{ emailError }}
+        </div>
+      }
     </div>
 
     <div class="mb-3">
@@ -36,9 +44,12 @@
           id="loginPassword"
           [type]="showPassword() ? 'text' : 'password'"
           class="form-control auth-input"
+          [class.is-invalid]="form.controls.password.invalid && form.controls.password.touched"
           formControlName="password"
           placeholder="Enter your password"
           autocomplete="current-password"
+          [attr.aria-invalid]="form.controls.password.invalid && form.controls.password.touched"
+          aria-describedby="loginPasswordError"
         />
         <button
           type="button"
@@ -53,6 +64,11 @@
           ></i>
         </button>
       </div>
+      @if (getFieldError(form.controls.password, 'Password'); as passwordError) {
+        <div id="loginPasswordError" class="invalid-feedback d-block" role="alert">
+          {{ passwordError }}
+        </div>
+      }
     </div>
 
     <div class="auth-card__meta mb-4">
