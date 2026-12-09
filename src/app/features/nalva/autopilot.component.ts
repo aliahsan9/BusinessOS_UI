@@ -10,7 +10,7 @@ import {
   NalvaService,
 } from '../../core/services/nalva.service';
 import { ROUTES } from '../../core/constants/route.constants';
-import { ApiError } from '../../core/models/api-error.model';
+import type { ApiError } from '../../core/models/api-error.model';
 
 type AutopilotTab = 'control' | 'ops' | 'goals' | 'memory';
 
@@ -279,8 +279,13 @@ export class NalvaAutopilotComponent implements OnInit {
   }
 
   private message(err: unknown): string {
-    if (err instanceof ApiError) return err.message;
-    if (err && typeof err === 'object' && 'message' in err) return String((err as { message: unknown }).message);
+    if (err instanceof Error) return err.message;
+
+    if (err && typeof err === 'object') {
+      const apiError = err as Partial<ApiError>;
+      return apiError.detail || apiError.title || 'Request failed.';
+    }
+
     return 'Request failed.';
   }
 }
