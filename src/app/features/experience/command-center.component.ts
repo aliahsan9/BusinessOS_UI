@@ -389,9 +389,10 @@ export class CommandCenterComponent implements OnInit, OnDestroy {
     this.assign(text, targets);
   }
 
-  onChatKeydown(event: KeyboardEvent): void {
-    if (event.shiftKey || this.streaming()) return;
-    event.preventDefault();
+  onChatKeydown(event: Event): void {
+    const keyboardEvent = event as KeyboardEvent;
+    if (keyboardEvent.shiftKey || this.streaming()) return;
+    keyboardEvent.preventDefault();
     this.send();
   }
 
