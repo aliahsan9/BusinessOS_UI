@@ -19,7 +19,6 @@ import { AppPageHeaderComponent } from '../../../shared/components/app-page-head
 import { AppCardComponent } from '../../../shared/components/app-card/app-card.component';
 import { AppButtonComponent } from '../../../shared/components/app-button/app-button.component';
 import { AppAlertComponent } from '../../../shared/components/app-alert/app-alert.component';
-import { AppSkeletonComponent } from '../../../shared/components/app-skeleton/app-skeleton.component';
 import { ButtonVariant } from '../../../core/enums';
 
 type ImportStep = 'choose' | 'map' | 'preview' | 'results';
@@ -42,7 +41,6 @@ interface EntityOption {
     AppCardComponent,
     AppButtonComponent,
     AppAlertComponent,
-    AppSkeletonComponent,
     DatePipe,
   ],
   templateUrl: './import-data.component.html',
