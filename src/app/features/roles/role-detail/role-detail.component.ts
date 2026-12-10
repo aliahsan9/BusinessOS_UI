@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import { DatePipe } from '@angular/common';
 import { RoleService } from '../../../core/services/role.service';
 import { PermissionService } from '../../../core/services/permission.service';
@@ -14,20 +14,17 @@ import { AppBreadcrumbComponent } from '../../../shared/components/app-breadcrum
 import { AppPageHeaderComponent } from '../../../shared/components/app-page-header/app-page-header.component';
 import { AppCardComponent } from '../../../shared/components/app-card/app-card.component';
 import { AppBadgeComponent } from '../../../shared/components/app-badge/app-badge.component';
-import { AppButtonComponent } from '../../../shared/components/app-button/app-button.component';
 import { AppSkeletonComponent } from '../../../shared/components/app-skeleton/app-skeleton.component';
 
 @Component({
   selector: 'app-role-detail',
   standalone: true,
   imports: [
-    RouterLink,
     DatePipe,
     AppBreadcrumbComponent,
     AppPageHeaderComponent,
     AppCardComponent,
     AppBadgeComponent,
-    AppButtonComponent,
     AppSkeletonComponent,
   ],
   templateUrl: './role-detail.component.html',
