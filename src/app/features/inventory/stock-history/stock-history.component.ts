@@ -10,11 +10,9 @@ import { AppBreadcrumbComponent } from '../../../shared/components/app-breadcrum
 import { AppPageHeaderComponent } from '../../../shared/components/app-page-header/app-page-header.component';
 import { AppSearchBarComponent } from '../../../shared/components/app-search-bar/app-search-bar.component';
 import { AppPaginationComponent } from '../../../shared/components/app-pagination/app-pagination.component';
-import { AppButtonComponent } from '../../../shared/components/app-button/app-button.component';
 import { AppBadgeComponent } from '../../../shared/components/app-badge/app-badge.component';
 import { AppSkeletonComponent } from '../../../shared/components/app-skeleton/app-skeleton.component';
 import { AppEmptyStateComponent } from '../../../shared/components/app-empty-state/app-empty-state.component';
-import { AppAlertComponent } from '../../../shared/components/app-alert/app-alert.component';
 
 @Component({
   selector: 'app-stock-history',
@@ -27,11 +25,9 @@ import { AppAlertComponent } from '../../../shared/components/app-alert/app-aler
     AppPageHeaderComponent,
     AppSearchBarComponent,
     AppPaginationComponent,
-    AppButtonComponent,
     AppBadgeComponent,
     AppSkeletonComponent,
     AppEmptyStateComponent,
-    AppAlertComponent,
   ],
   templateUrl: './stock-history.component.html',
   styleUrl: './stock-history.component.scss',
