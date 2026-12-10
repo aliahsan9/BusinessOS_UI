@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import { DatePipe } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { UserService } from '../../../core/services/user.service';
@@ -26,7 +26,6 @@ import { ApiError } from '../../../core/models/api-error.model';
   selector: 'app-user-detail',
   standalone: true,
   imports: [
-    RouterLink,
     DatePipe,
     ReactiveFormsModule,
     AppBreadcrumbComponent,
