@@ -114,7 +114,7 @@
               </span>
             </label>
           }
-          <p>{{ current.plans[0]?.checkoutNote }}</p>
+          <p>{{ current.plans[0].checkoutNote }}</p>
           <p><a [routerLink]="routes.billing.base">Open billing</a> when you are ready to check out.</p>
           <button type="submit" [disabled]="saving()">Continue</button>
         </form>
