@@ -57,7 +57,7 @@
 
   <section class="nalva-panel mt-3">
     <h3>Job responsibilities</h3>
-    @if (!detail.responsibilities?.length) {
+    @if (!detail.responsibilities.length) {
       <p class="muted">No responsibilities listed in the catalog grant.</p>
     } @else {
       <ul>
@@ -96,7 +96,7 @@
 
   <section class="nalva-panel mt-3">
     <h3>Permissions</h3>
-    @if (!detail.permissions?.length) {
+    @if (!detail.permissions.length) {
       <p class="muted">No permission codes on this grant.</p>
     } @else {
       <div class="pills">
@@ -105,7 +105,7 @@
         }
       </div>
     }
-    @if (detail.approvalActions?.length) {
+    @if (detail.approvalActions.length) {
       <p class="muted mt-2 mb-1">Approval-gated actions</p>
       <div class="pills">
         @for (action of detail.approvalActions; track action) {
