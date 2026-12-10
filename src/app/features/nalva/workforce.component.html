@@ -97,7 +97,7 @@
           <div>
             <a [routerLink]="[routes.nalva.agent, agent.key]">{{ agent.name }}</a>
             <div class="muted small">{{ agent.role }} · {{ agent.status }} · {{ agent.health }}</div>
-            @if (agent.responsibilities?.length) {
+            @if (agent.responsibilities.length) {
               <div class="muted small">{{ agent.responsibilities.slice(0, 2).join(' · ') }}</div>
             }
           </div>
