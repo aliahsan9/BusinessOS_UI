@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { NalvaService } from '../../core/services/nalva.service';
 import { NalvaExecution } from '../../core/models/nalva.model';
@@ -6,7 +5,6 @@ import { NalvaExecution } from '../../core/models/nalva.model';
 @Component({
   selector: 'app-nalva-history',
   standalone: true,
-  imports: [DatePipe],
   templateUrl: './history.component.html',
   styleUrls: ['./nalva.shared.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
