@@ -9,7 +9,7 @@ import { SophiaVoiceService } from '../../core/services/sophia-voice.service';
 import { TokenService } from '../../core/services/token.service';
 import { PermissionCodes } from '../../core/constants/permission.constants';
 import { ROUTES } from '../../core/constants/route.constants';
-import { AiChatResponse, AiConversationMessage, AiConversationSession, AiStreamChunk, AiStreamError } from '../../core/models/ai.model';
+import { AiChatResponse, AiConversationMessage, AiConversationSession, AiStreamError } from '../../core/models/ai.model';
 import { NalvaAgentCard, NalvaApproval, NalvaExecution, NalvaTask } from '../../core/models/nalva.model';
 
 type SpeechCtor = new () => {
@@ -387,6 +387,12 @@ export class CommandCenterComponent implements OnInit, OnDestroy {
     this.error.set(null);
     this.notice.set(null);
     this.assign(text, targets);
+  }
+
+  onChatKeydown(event: KeyboardEvent): void {
+    if (event.shiftKey || this.streaming()) return;
+    event.preventDefault();
+    this.send();
   }
 
   stopSpeech(): void {
