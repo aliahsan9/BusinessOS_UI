@@ -2,7 +2,6 @@ import { ButtonVariant } from '../../../core/enums';
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { DecimalPipe } from '@angular/common';
-import { AppCurrencyPipe } from '../../../shared/pipes/app-currency.pipe';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ProductService } from '../../../core/services/product.service';
 import { CategoryService } from '../../../core/services/category.service';
@@ -27,7 +26,6 @@ import { isPlanLimitError } from '../../../core/models/api-error.model';
   imports: [
     ReactiveFormsModule,
     RouterLink,
-    AppCurrencyPipe,
     DecimalPipe,
     AppBreadcrumbComponent,
     AppPageHeaderComponent,
