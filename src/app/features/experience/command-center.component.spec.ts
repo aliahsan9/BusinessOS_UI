@@ -248,8 +248,7 @@ describe('CommandCenterComponent', () => {
     component.setCenterMode('chat');
     component.draft.set('How are sales this week?');
     component.send();
-    await Promise.resolve();
-    await Promise.resolve();
+    await fixture.whenStable();
     fixture.detectChanges();
 
     expect(chat.streamWithFallback).toHaveBeenCalledWith('How are sales this week?');
