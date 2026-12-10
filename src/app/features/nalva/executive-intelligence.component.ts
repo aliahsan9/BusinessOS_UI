@@ -1,4 +1,4 @@
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DecimalPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AppChartComponent } from '../../shared/components/app-chart/app-chart.component';
@@ -14,7 +14,7 @@ import { NalvaService } from '../../core/services/nalva.service';
 @Component({
   selector: 'app-nalva-executive-intelligence',
   standalone: true,
-  imports: [DatePipe, DecimalPipe, FormsModule, AppChartComponent],
+  imports: [DecimalPipe, FormsModule, AppChartComponent],
   templateUrl: './executive-intelligence.component.html',
   styleUrls: ['./nalva.shared.scss', './executive-intelligence.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
