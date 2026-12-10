@@ -9,7 +9,7 @@ import { SophiaVoiceService } from '../../core/services/sophia-voice.service';
 import { TokenService } from '../../core/services/token.service';
 import { PermissionCodes } from '../../core/constants/permission.constants';
 import { ROUTES } from '../../core/constants/route.constants';
-import { AiConversationMessage, AiConversationSession } from '../../core/models/ai.model';
+import { AiChatResponse, AiConversationMessage, AiConversationSession, AiStreamError } from '../../core/models/ai.model';
 import { NalvaAgentCard, NalvaApproval, NalvaExecution, NalvaTask } from '../../core/models/nalva.model';
 
 type SpeechCtor = new () => {
@@ -71,6 +71,7 @@ export class CommandCenterComponent implements OnInit, OnDestroy {
   readonly selectedExecution = signal<NalvaExecution | null>(null);
   readonly deadline = signal('');
   readonly status = signal('Ready');
+  readonly streaming = signal(false);
   readonly error = signal<string | null>(null);
   readonly notice = signal<string | null>(null);
   readonly voiceNote = signal<string | null>(null);
@@ -241,6 +242,8 @@ export class CommandCenterComponent implements OnInit, OnDestroy {
   }
 
   openSession(session: AiConversationSession): void {
+    this.chat.stopGeneration();
+    this.streaming.set(false);
     this.centerMode.set('chat');
     this.selectedSessionId.set(session.id);
     this.chat.setSessionId(session.id);
@@ -251,6 +254,8 @@ export class CommandCenterComponent implements OnInit, OnDestroy {
   }
 
   newConversation(): void {
+    this.chat.stopGeneration();
+    this.streaming.set(false);
     this.chat.clearSession();
     this.selectedSessionId.set(null);
     this.messages.set([]);
@@ -283,32 +288,82 @@ export class CommandCenterComponent implements OnInit, OnDestroy {
 
     this.draft.set('');
     this.transcript.set(text);
-    this.status.set('Thinking');
-    this.sendSub?.unsubscribe();
-    this.sendSub = this.chat.chat(text).subscribe({
-      next: (response) => {
-        const sessionId = this.chat.resolveSessionId(response);
+    void this.sendStreamingChat(text);
+  }
+
+  private async sendStreamingChat(prompt: string): Promise<void> {
+    const messageId = crypto.randomUUID();
+    this.messages.update((rows) => [...rows, {
+      id: messageId,
+      prompt,
+      response: '',
+      toolsUsed: [],
+      citations: [],
+      createdAt: new Date().toISOString(),
+    }]);
+    this.streaming.set(true);
+    this.status.set('Connecting to Navla');
+    this.error.set(null);
+
+    let finalResponse: AiChatResponse | null = null;
+    let receivedText = false;
+
+    try {
+      for await (const chunk of this.chat.streamWithFallback(prompt)) {
+        if ((chunk.type === 'token' || chunk.type === 'delta') && chunk.content) {
+          receivedText = true;
+          this.messages.update((rows) => rows.map((row) =>
+            row.id === messageId ? { ...row, response: row.response + chunk.content } : row));
+          this.status.set('Navla is responding');
+        }
+
+        if (chunk.type === 'done') {
+          finalResponse = chunk.finalResponse ?? finalResponse;
+          if (!receivedText && chunk.content) {
+            receivedText = true;
+            this.messages.update((rows) => rows.map((row) =>
+              row.id === messageId ? { ...row, response: chunk.content ?? '' } : row));
+          }
+        }
+      }
+
+      if (finalResponse) {
+        const sessionId = this.chat.resolveSessionId(finalResponse);
         if (sessionId) {
           this.chat.setSessionId(sessionId);
           this.selectedSessionId.set(sessionId);
         }
-        this.messages.update((rows) => [...rows, {
-          id: crypto.randomUUID(),
-          prompt: text,
-          response: response.reply,
-          toolsUsed: response.toolsUsed ?? [],
-          citations: response.citations ?? [],
-          createdAt: new Date().toISOString(),
-        }]);
-        this.status.set(response.toolsUsed?.length ? `Tools used: ${response.toolsUsed.join(', ')}` : 'Ready');
-        if (response.reply) this.voice.speak(response.reply);
+        this.messages.update((rows) => rows.map((row) => row.id === messageId ? {
+          ...row,
+          response: finalResponse?.reply || row.response || 'Navla returned an empty response.',
+          toolsUsed: finalResponse?.toolsUsed ?? [],
+          citations: finalResponse?.citations ?? [],
+        } : row));
+        if (finalResponse.reply) this.voice.speak(finalResponse.reply);
         this.refreshSessions();
-      },
-      error: () => {
+      } else if (!receivedText) {
+        this.messages.update((rows) => rows.map((row) => row.id === messageId ? {
+          ...row,
+          response: 'Navla finished without returning a response. Please try again.',
+        } : row));
+      }
+
+      const tools = finalResponse?.toolsUsed ?? [];
+      this.status.set(tools.length ? `Tools used: ${tools.join(', ')}` : 'Ready');
+    } catch (err) {
+      if (err instanceof AiStreamError && err.aborted) {
+        this.status.set('Stopped');
+        this.messages.update((rows) => rows.map((row) => row.id === messageId && !row.response ? {
+          ...row,
+          response: 'Generation stopped.',
+        } : row));
+      } else {
         this.status.set('Ready');
-        this.error.set('The assistant could not answer. Nothing was executed.');
-      },
-    });
+        this.error.set('The assistant could not complete this response. Please try again.');
+      }
+    } finally {
+      this.streaming.set(false);
+    }
   }
 
   assignObjective(): void {
@@ -334,6 +389,12 @@ export class CommandCenterComponent implements OnInit, OnDestroy {
     this.assign(text, targets);
   }
 
+  onChatKeydown(event: KeyboardEvent): void {
+    if (event.shiftKey || this.streaming()) return;
+    event.preventDefault();
+    this.send();
+  }
+
   stopSpeech(): void {
     this.voice.stopSpeaking();
   }
@@ -341,6 +402,7 @@ export class CommandCenterComponent implements OnInit, OnDestroy {
   stop(): void {
     this.sendSub?.unsubscribe();
     this.chat.stopGeneration();
+    this.streaming.set(false);
     this.voice.stopSpeaking();
     this.recognition?.stop();
     this.status.set('Stopped');

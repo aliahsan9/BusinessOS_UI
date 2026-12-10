@@ -81,6 +81,7 @@ describe('CommandCenterComponent', () => {
       'getSessionId',
       'clearSession',
       'chat',
+      'streamWithFallback',
       'resolveSessionId',
       'stopGeneration',
     ]);
@@ -217,18 +218,24 @@ describe('CommandCenterComponent', () => {
     expect(component.overallObjectiveStatus()).toBe('Waiting for your approval');
   }));
 
-  it('keeps chat mode separate from workforce assignment', fakeAsync(() => {
-    tick(0);
-    chat.chat.and.returnValue(of({
-      reply: 'Here is a summary.',
-      toolsUsed: [],
-      citations: [],
-      sessionId: 's1',
-      suggestions: [],
-      quickActions: [],
-      searchResults: [],
-      sources: { customers: 0, orders: 0, invoices: 0, projects: 0 },
-    }));
+  it('streams chat responses while keeping chat separate from workforce assignment', async () => {
+    chat.streamWithFallback.and.callFake(async function* () {
+      yield { type: 'token', content: 'Here is ' };
+      yield { type: 'token', content: 'a summary.' };
+      yield {
+        type: 'done',
+        finalResponse: {
+          reply: 'Here is a summary.',
+          toolsUsed: ['business.summary'],
+          citations: [],
+          sessionId: 's1',
+          suggestions: [],
+          quickActions: [],
+          searchResults: [],
+          sources: { customers: 0, orders: 0, invoices: 0, projects: 0 },
+        },
+      };
+    });
     chat.resolveSessionId.and.returnValue('s1');
     chat.listConversations.and.returnValue(of([{
       id: 's1',
@@ -241,10 +248,14 @@ describe('CommandCenterComponent', () => {
     component.setCenterMode('chat');
     component.draft.set('How are sales this week?');
     component.send();
-    tick();
+    await fixture.whenStable();
+    fixture.detectChanges();
 
-    expect(chat.chat).toHaveBeenCalled();
+    expect(chat.streamWithFallback).toHaveBeenCalledWith('How are sales this week?');
     expect(nalva.enqueue).not.toHaveBeenCalled();
     expect(component.messages().length).toBe(1);
-  }));
+    expect(component.messages()[0].response).toBe('Here is a summary.');
+    expect(component.messages()[0].toolsUsed).toEqual(['business.summary']);
+    expect(component.streaming()).toBeFalse();
+  });
 });

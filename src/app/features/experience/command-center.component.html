@@ -338,39 +338,91 @@
         </section>
       }
     } @else {
-      <div class="cc__scroll cc__chat" aria-live="polite">
-        @for (message of messages(); track message.id) {
-          <article class="cc__message cc__message--user"><strong>You</strong><p>{{ message.prompt }}</p></article>
-          <article class="cc__message">
-            <strong>Navla</strong>
-            <p>{{ message.response }}</p>
-            @if (message.toolsUsed.length) { <p class="cc__status">Tools: {{ message.toolsUsed.join(', ') }}</p> }
-          </article>
-        } @empty {
-          <p class="cc__empty">Ask a business question. Chat answers come from Navla and do not create workforce tasks unless you switch to Assign objective.</p>
-        }
-      </div>
-      <form class="cc__composer" (submit)="$event.preventDefault(); send()">
-        <label for="chat-input">Message</label>
-        <textarea id="chat-input" rows="3" [ngModel]="draft()" (ngModelChange)="draft.set($event)" name="chat"></textarea>
-        @if (transcript()) { <p class="cc__status">Heard: {{ transcript() }}</p> }
-        @if (voiceNote()) { <p class="cc__status">{{ voiceNote() }}</p> }
-        <div class="ux__actions">
-          <button type="submit" class="cc__btn cc__btn--primary">Send</button>
-          <button type="button" class="cc__btn" (click)="stop()">Stop</button>
-          <button type="button" class="cc__btn" (click)="listen()">Voice</button>
-          <a class="cc__btn" [routerLink]="routes.reports">Reports</a>
-          <button type="button" class="cc__btn" (click)="stopSpeech()">Stop speech</button>
-          <label>
-            Voice
-            <select [value]="selectedVoice()" (change)="chooseVoice($event)" aria-label="Spoken voice">
-              @for (voice of voices(); track voice.id) {
-                <option [value]="voice.id">{{ voice.label }}</option>
-              }
-            </select>
-          </label>
+      <section class="cc__chat-shell" aria-label="Conversation with Navla">
+        <div class="cc__chat-head">
+          <div>
+            <span class="cc__assistant-mark" aria-hidden="true"><i class="bi bi-stars"></i></span>
+            <div>
+              <strong>Navla AI</strong>
+              <span class="cc__status">Your business intelligence assistant</span>
+            </div>
+          </div>
+          <span class="cc__live-state" [class.is-streaming]="streaming()" aria-live="polite">
+            <span></span>{{ streaming() ? 'Generating response' : status() }}
+          </span>
         </div>
-      </form>
+
+        <div class="cc__scroll cc__chat" role="log" aria-label="Conversation messages" aria-live="polite" aria-relevant="additions text" [attr.aria-busy]="streaming()">
+          @for (message of messages(); track message.id) {
+            <article class="cc__message cc__message--user">
+              <span class="cc__message-label">You</span>
+              <p>{{ message.prompt }}</p>
+            </article>
+            <article class="cc__message cc__message--assistant">
+              <span class="cc__message-label"><i class="bi bi-stars" aria-hidden="true"></i> Navla</span>
+              <p class="cc__message-content">{{ message.response }}</p>
+              @if (streaming() && $last && !message.response) {
+                <span class="cc__typing" aria-label="Navla is preparing a response"><i></i><i></i><i></i></span>
+              }
+              @if (message.toolsUsed.length) {
+                <p class="cc__status cc__tools"><i class="bi bi-lightning-charge" aria-hidden="true"></i> Tools used: {{ message.toolsUsed.join(', ') }}</p>
+              }
+              @if (message.citations.length) {
+                <details class="cc__sources">
+                  <summary>{{ message.citations.length }} source(s) used</summary>
+                  @for (citation of message.citations; track $index) {
+                    <p>{{ citation.title }} <span>{{ citation.documentType }}</span></p>
+                  }
+                </details>
+              }
+            </article>
+          } @empty {
+            <div class="cc__welcome">
+              <span class="cc__welcome-icon"><i class="bi bi-stars" aria-hidden="true"></i></span>
+              <p class="cc__eyebrow">Your AI business partner</p>
+              <h2>What would you like to know?</h2>
+              <p>Ask about sales, customers, inventory, finances, or how your business is performing.</p>
+              <div class="cc__suggestions">
+                @for (example of objectiveExamples.slice(0, 4); track example) {
+                  <button type="button" class="cc__suggestion" (click)="draft.set(example)">{{ example }}</button>
+                }
+              </div>
+            </div>
+          }
+          @if (streaming() && messages().length && messages()[messages().length - 1].response) {
+            <p class="cc__streaming-note" role="status"><span class="cc__stream-dot"></span> Navla is writing…</p>
+          }
+        </div>
+
+        <form class="cc__composer" (submit)="$event.preventDefault(); send()">
+          <label class="cc__sr-only" for="chat-input">Ask Navla a business question</label>
+          <textarea id="chat-input" rows="2" [ngModel]="draft()" (ngModelChange)="draft.set($event)" name="chat"
+            placeholder="Ask Navla anything about your business…" maxlength="4000"
+            [disabled]="streaming()" (keydown.enter)="onChatKeydown($event)"></textarea>
+          @if (transcript()) { <p class="cc__status">Heard: {{ transcript() }}</p> }
+          @if (voiceNote()) { <p class="cc__status" role="status">{{ voiceNote() }}</p> }
+          <div class="cc__composer-footer">
+            <span class="cc__composer-hint">Enter to send · Shift + Enter for a new line</span>
+            <div class="ux__actions">
+              <button type="button" class="cc__btn" (click)="listen()" [disabled]="streaming()" aria-label="Use voice input"><i class="bi bi-mic" aria-hidden="true"></i></button>
+              <button type="button" class="cc__btn" (click)="stopSpeech()" aria-label="Stop spoken response"><i class="bi bi-volume-mute" aria-hidden="true"></i></button>
+              @if (streaming()) {
+                <button type="button" class="cc__btn cc__btn--stop" (click)="stop()"><i class="bi bi-stop-fill" aria-hidden="true"></i> Stop</button>
+              } @else {
+                <button type="submit" class="cc__btn cc__btn--primary" [disabled]="!draft().trim()"><i class="bi bi-arrow-up" aria-hidden="true"></i> Send</button>
+              }
+            </div>
+          </div>
+          <div class="cc__composer-meta">
+            <label>Spoken voice
+              <select [value]="selectedVoice()" (change)="chooseVoice($event)" aria-label="Spoken voice">
+                @for (voice of voices(); track voice.id) { <option [value]="voice.id">{{ voice.label }}</option> }
+              </select>
+            </label>
+            <a [routerLink]="routes.reports">View business reports <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
+          </div>
+        </form>
+      </section>
     }
   </section>
 
