@@ -398,7 +398,7 @@
           <label class="cc__sr-only" for="chat-input">Ask Navla a business question</label>
           <textarea id="chat-input" rows="2" [ngModel]="draft()" (ngModelChange)="draft.set($event)" name="chat"
             placeholder="Ask Navla anything about your business…" maxlength="4000"
-            [disabled]="streaming()" (keydown.enter)="$event.shiftKey ? null : ($event.preventDefault(), send())"></textarea>
+            [disabled]="streaming()" (keydown.enter)="onChatKeydown($event)"></textarea>
           @if (transcript()) { <p class="cc__status">Heard: {{ transcript() }}</p> }
           @if (voiceNote()) { <p class="cc__status" role="status">{{ voiceNote() }}</p> }
           <div class="cc__composer-footer">
