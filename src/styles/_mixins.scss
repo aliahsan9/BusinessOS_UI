@@ -1,3 +1,5 @@
+@use 'sass:meta';
+
 // Breakpoints aligned with Bootstrap 5
 $breakpoint-sm: 576px;
 $breakpoint-md: 768px;
@@ -65,7 +67,7 @@ $breakpoint-xxl: 1400px;
 }
 
 @mixin transition($properties: all) {
-  @if type-of($properties) == 'list' {
+  @if meta.type-of($properties) == 'list' {
     transition: $properties var(--transition-base);
   } @else {
     transition: $properties var(--transition-base);
