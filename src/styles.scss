@@ -10,8 +10,9 @@
 @use 'styles/tables';
 @use 'styles/utilities';
 @use 'styles/marketing';
+@use 'styles/responsive';
+@use 'bootstrap/scss/bootstrap';
 
-@import 'bootstrap/scss/bootstrap';
 
 *,
 *::before,
@@ -248,4 +249,3 @@ box-shadow .25s ease,
 transform .25s ease;
 }
 
-@import 'styles/responsive';
