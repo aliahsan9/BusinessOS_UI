@@ -104,14 +104,10 @@ export interface ResearchReport {
   kind: string;
   title: string;
   body: string;
-  sourcesJson?: string;
-  competitorNamesJson?: string;
-  themesJson?: string;
-  keywordsJson?: string;
-  opportunitiesJson?: string;
+  sourcesJson?: string | null;
+  status?: string;
   generatedAt?: string;
-  agentKey?: string | null;
-  fabricated: boolean;
+  fabricated?: boolean;
 }
 
 export interface OverviewStats {
@@ -130,7 +126,13 @@ export interface OverviewStats {
 }
 
 /** Connected social account — never includes OAuth tokens. */
-export interface ConnectedAccountsResponse {\n  available: boolean;\n  accounts: ConnectedAccount[];\n  reason?: string;\n}\n\nexport interface ConnectedAccount {
+export interface ConnectedAccountsResponse {
+  available: boolean;
+  accounts: ConnectedAccount[];
+  reason?: string;
+}
+
+export interface ConnectedAccount {
   provider: string;
   connectionId?: string | null;
   status: string;
