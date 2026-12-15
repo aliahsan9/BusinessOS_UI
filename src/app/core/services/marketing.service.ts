@@ -54,6 +54,14 @@ export class MarketingService extends BaseApiService {
     return this.post<Campaign>(this.api.campaigns, body);
   }
 
+  updateCampaign(id: string, body: Partial<Campaign>): Observable<Campaign> {
+    return this.put<Campaign>(`${this.api.campaigns}/${id}`, body);
+  }
+
+  deleteCampaign(id: string): Observable<void> {
+    return this.delete<void>(`${this.api.campaigns}/${id}`);
+  }
+
   pauseCampaign(id: string): Observable<Campaign> {
     return this.post<Campaign>(`${this.api.campaigns}/${id}/pause`, {});
   }
@@ -78,7 +86,11 @@ export class MarketingService extends BaseApiService {
     return this.put<ContentItem>(`${this.api.content}/${id}`, body);
   }
 
-  archiveContent(id: string): Observable<ContentItem> {\n    return this.post<ContentItem>(`${this.api.content}/${id}/archive`, {});\n  }\n\n  submitForReview(id: string): Observable<ContentItem> {
+  archiveContent(id: string): Observable<ContentItem> {
+    return this.post<ContentItem>(`${this.api.content}/${id}/archive`, {});
+  }
+
+  submitForReview(id: string): Observable<ContentItem> {
     return this.post<ContentItem>(`${this.api.content}/${id}/submit`, {});
   }
 
