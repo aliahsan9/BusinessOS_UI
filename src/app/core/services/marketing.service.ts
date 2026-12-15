@@ -7,7 +7,7 @@ import {
   BrandProfile,
   CalendarResponse,
   Campaign,
-  ConnectedAccount,
+  ConnectedAccount,\n  ConnectedAccountsResponse,
   ContentAsset,
   ContentItem,
   GenerateGraphicRequest,
@@ -61,7 +61,7 @@ export class MarketingService extends BaseApiService {
     return this.get<ContentItem[]>(this.api.content, params);
   }
 
-  contentItem(id: string): Observable<ContentItem> {
+  createContent(body: { title: string; body: string; platform?: string; contentType?: string; campaignId?: string | null }): Observable<ContentItem> {\n    return this.post<ContentItem>(this.api.content, body);\n  }\n\n  contentItem(id: string): Observable<ContentItem> {
     return this.get<ContentItem>(`${this.api.content}/${id}`);
   }
 
@@ -108,8 +108,8 @@ export class MarketingService extends BaseApiService {
     return this.post<SyncAnalyticsResult>(`${this.api.analytics}/sync`, body ?? {});
   }
 
-  policy(): Observable<MarketingPolicy> {
-    return this.get<MarketingPolicy>(this.api.policy);
+  policy(): Observable<MarketingPolicy | null> {
+    return this.get<MarketingPolicy | null>(this.api.policy);
   }
 
   savePolicy(body: Partial<MarketingPolicy>): Observable<MarketingPolicy> {
