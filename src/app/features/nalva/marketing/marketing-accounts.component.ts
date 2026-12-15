@@ -42,7 +42,7 @@ export class MarketingAccountsComponent implements OnInit {
     this.marketing.accounts().subscribe({
       next: (rows) => {
         this.source.set('marketing');
-        this.accounts.set(rows ?? []);
+        this.accounts.set(rows?.accounts ?? []);
         this.loading.set(false);
       },
       error: () => {
