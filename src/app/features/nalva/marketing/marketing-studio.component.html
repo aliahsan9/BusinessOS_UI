@@ -88,12 +88,12 @@
         </div>
 
         <div class="actions">
-          <button class="btn primary" type="button" [disabled]="saving()" (click)="save()">
+          <button class="btn primary" type="button" [disabled]="saving()" (click)="save()" [disabled]="saving() || row.approvalStatus !== 'Draft'">
             {{ saving() ? 'Working…' : 'Save' }}
           </button>
           <button class="btn" type="button" [disabled]="saving()" (click)="regenerateGraphic()">Regenerate graphic</button>
-          <button class="btn" type="button" [disabled]="saving()" (click)="submitReview()">Submit for review</button>
-          <button class="btn" type="button" [disabled]="saving()" (click)="approve()">Approve</button>
+          <button class="btn" type="button" [disabled]="saving()" (click)="submitReview()" [disabled]="saving() || row.approvalStatus !== 'Draft'">Submit for review</button>
+          <button class="btn" type="button" [disabled]="saving()" (click)="approve()" [disabled]="saving() || row.approvalStatus !== 'Review'">Approve</button>
         </div>
       } @else {
         <p class="muted mb-0">Select a content item to edit.</p>
