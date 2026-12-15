@@ -71,6 +71,6 @@ describe('MarketingService', () => {
 
     const request = http.expectOne(`${environment.apiUrl}/marketing/content/content-1/cancel-schedule`);
     expect(request.request.method).toBe('POST');
-    request.flush({ id: 'content-1', title: 'Draft', body: 'Copy', approvalStatus: 'Approved' });
+    request.flush({ id: 'content-1', title: 'Draft', body: 'Copy', platform: 'General', contentType: 'Social', approvalStatus: 'Approved' });
   });
 });
