@@ -120,7 +120,7 @@ export interface OverviewStats {
   contentPublished: number;
   researchReports: number;
   publishJobsPending: number;
-  analyticsSnapshots: number;
+  analyticsSnapshots: number | null;
   hasBrandProfile: boolean;
   dataClassification: string;
 }
