@@ -30,11 +30,15 @@ export class MarketingService extends BaseApiService {
     return this.get<OverviewStats>(this.api.overview);
   }
 
-  brand(): Observable<BrandProfile> {
-    return this.get<BrandProfile>(this.api.brand);
+  brand(): Observable<BrandProfile | null> {
+    return this.get<BrandProfile | null>(this.api.brand);
   }
 
-  createBrand(body: Partial<BrandProfile>): Observable<BrandProfile> {\n    return this.post<BrandProfile>(this.api.brand, body);\n  }\n\n  saveBrand(body: Partial<BrandProfile>): Observable<BrandProfile> {
+  createBrand(body: Partial<BrandProfile>): Observable<BrandProfile> {
+    return this.post<BrandProfile>(this.api.brand, body);
+  }
+
+  saveBrand(body: Partial<BrandProfile>): Observable<BrandProfile> {
     return this.put<BrandProfile>(this.api.brand, body);
   }
 
@@ -83,7 +87,7 @@ export class MarketingService extends BaseApiService {
     return this.post<ContentItem>(`${this.api.content}/${id}/approve${query}`, {});
   }
 
-  rejectContent(id: string, reason?: string): Observable<ContentItem> {
+  rejectContent(id: string, reason = "Rejected by reviewer."): Observable<ContentItem> {
     return this.post<ContentItem>(`${this.api.content}/${id}/reject`, { reason });
   }
 
