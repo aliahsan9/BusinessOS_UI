@@ -212,6 +212,8 @@ export interface ScheduleContentRequest {
 
 export interface UpdateContentRequest {
   title?: string;
+  platform?: string;
+  contentType?: string;
   body?: string;
   caption?: string | null;
   hashtagsJson?: string;
