@@ -21,8 +21,6 @@
     Source: {{ source() === 'marketing' ? '/marketing/accounts' : 'filtered /integrations/marketplace' }}
   </p>
 
-  @if (availabilityReason()) { <p class="nalva-panel" role="status">{{ availabilityReason() }}</p> }
-
   <section class="nalva-cards" aria-label="Connected marketing accounts">
     @for (account of accounts(); track account.connectionId || account.provider) {
       <article class="nalva-card">
