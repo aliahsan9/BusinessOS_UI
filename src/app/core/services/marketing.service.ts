@@ -46,7 +46,7 @@ export class MarketingService extends BaseApiService {
     return this.get<Campaign>(`${this.api.campaigns}/${id}`);
   }
 
-  createCampaign(body: { title: string; objective?: string; targetAudience?: string; strategyBody?: string }): Observable<Campaign> {
+  createCampaign(body: { title: string; objective: string; targetAudience?: string; strategyBody?: string }): Observable<Campaign> {
     return this.post<Campaign>(this.api.campaigns, body);
   }
 
