@@ -143,7 +143,7 @@ export class MarketingCalendarComponent implements OnInit {
 
   canDecide(row: ContentItem): boolean {
     const status = (row.approvalStatus || '').toLowerCase();
-    return status === 'review' || status === 'draft' || status === 'pending';
+    return status === 'review';
   }
 
   platformLabel(platform?: string): string {
