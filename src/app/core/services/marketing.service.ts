@@ -97,6 +97,14 @@ export class MarketingService extends BaseApiService {
     return this.post<PublishJob>(`${this.api.content}/${id}/schedule`, body);
   }
 
+  reschedule(contentId: string, runAtUtc: string): Observable<unknown> {
+    return this.post<unknown>('/marketing/calendar/reschedule', { contentId, runAtUtc });
+  }
+
+  cancelSchedule(id: string): Observable<ContentItem> {
+    return this.post<ContentItem>(`${this.api.content}/${id}/cancel-schedule`, {});
+  }
+
   assets(params?: { contentItemId?: string; campaignId?: string }): Observable<ContentAsset[]> {
     return this.get<ContentAsset[]>(this.api.assets, params);
   }
