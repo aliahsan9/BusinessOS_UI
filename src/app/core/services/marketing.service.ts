@@ -8,6 +8,7 @@ import {
   CalendarResponse,
   Campaign,
   ConnectedAccount,
+  ConnectedAccountsResponse,
   ContentAsset,
   ContentItem,
   GenerateGraphicRequest,
@@ -29,8 +30,12 @@ export class MarketingService extends BaseApiService {
     return this.get<OverviewStats>(this.api.overview);
   }
 
-  brand(): Observable<BrandProfile> {
-    return this.get<BrandProfile>(this.api.brand);
+  brand(): Observable<BrandProfile | null> {
+    return this.get<BrandProfile | null>(this.api.brand);
+  }
+
+  createBrand(body: Partial<BrandProfile>): Observable<BrandProfile> {
+    return this.post<BrandProfile>(this.api.brand, body);
   }
 
   saveBrand(body: Partial<BrandProfile>): Observable<BrandProfile> {
@@ -45,8 +50,16 @@ export class MarketingService extends BaseApiService {
     return this.get<Campaign>(`${this.api.campaigns}/${id}`);
   }
 
-  createCampaign(body: { title: string; objective?: string; targetAudience?: string; strategyBody?: string }): Observable<Campaign> {
+  createCampaign(body: { title: string; objective: string; targetAudience?: string; strategyBody?: string }): Observable<Campaign> {
     return this.post<Campaign>(this.api.campaigns, body);
+  }
+
+  updateCampaign(id: string, body: { title: string; objective: string; targetAudience?: string; strategyBody?: string; startDate?: string | null; endDate?: string | null; budget?: number | null; channel?: string; status?: string }): Observable<Campaign> {
+    return this.put<Campaign>(`${this.api.campaigns}/${id}`, body);
+  }
+
+  deleteCampaign(id: string): Observable<void> {
+    return this.delete<void>(`${this.api.campaigns}/${id}`);
   }
 
   pauseCampaign(id: string): Observable<Campaign> {
@@ -61,12 +74,20 @@ export class MarketingService extends BaseApiService {
     return this.get<ContentItem[]>(this.api.content, params);
   }
 
+  createContent(body: { title: string; body: string; platform?: string; contentType?: string; campaignId?: string | null }): Observable<ContentItem> {
+    return this.post<ContentItem>(this.api.content, body);
+  }
+
   contentItem(id: string): Observable<ContentItem> {
     return this.get<ContentItem>(`${this.api.content}/${id}`);
   }
 
   updateContent(id: string, body: UpdateContentRequest): Observable<ContentItem> {
     return this.put<ContentItem>(`${this.api.content}/${id}`, body);
+  }
+
+  archiveContent(id: string): Observable<ContentItem> {
+    return this.post<ContentItem>(`${this.api.content}/${id}/archive`, {});
   }
 
   submitForReview(id: string): Observable<ContentItem> {
@@ -78,7 +99,7 @@ export class MarketingService extends BaseApiService {
     return this.post<ContentItem>(`${this.api.content}/${id}/approve${query}`, {});
   }
 
-  rejectContent(id: string, reason?: string): Observable<ContentItem> {
+  rejectContent(id: string, reason = "Rejected by reviewer."): Observable<ContentItem> {
     return this.post<ContentItem>(`${this.api.content}/${id}/reject`, { reason });
   }
 
@@ -90,6 +111,14 @@ export class MarketingService extends BaseApiService {
 
   schedule(id: string, body: ScheduleContentRequest): Observable<PublishJob> {
     return this.post<PublishJob>(`${this.api.content}/${id}/schedule`, body);
+  }
+
+  reschedule(contentId: string, runAtUtc: string): Observable<unknown> {
+    return this.post<unknown>('/marketing/calendar/reschedule', { contentId, runAtUtc });
+  }
+
+  cancelSchedule(id: string): Observable<ContentItem> {
+    return this.post<ContentItem>(`${this.api.content}/${id}/cancel-schedule`, {});
   }
 
   assets(params?: { contentItemId?: string; campaignId?: string }): Observable<ContentAsset[]> {
@@ -104,20 +133,28 @@ export class MarketingService extends BaseApiService {
     return this.get<ResearchReport[]>(this.api.research, { kind });
   }
 
+  createResearch(body: { title: string; kind?: string; description?: string; body: string; sourcesJson?: string }): Observable<ResearchReport> {
+    return this.post<ResearchReport>(this.api.research, body);
+  }
+
+  createPolicy(body: { name: string; description?: string; rulesJson?: string; enabled?: boolean }): Observable<MarketingPolicy> {
+    return this.post<MarketingPolicy>(this.api.policy, body);
+  }
+
   syncAnalytics(body?: { contentItemId?: string; campaignId?: string; allowSandbox?: boolean }): Observable<SyncAnalyticsResult> {
     return this.post<SyncAnalyticsResult>(`${this.api.analytics}/sync`, body ?? {});
   }
 
-  policy(): Observable<MarketingPolicy> {
-    return this.get<MarketingPolicy>(this.api.policy);
+  policy(): Observable<MarketingPolicy | null> {
+    return this.get<MarketingPolicy | null>(this.api.policy);
   }
 
   savePolicy(body: Partial<MarketingPolicy>): Observable<MarketingPolicy> {
     return this.put<MarketingPolicy>(this.api.policy, body);
   }
 
-  accounts(): Observable<ConnectedAccount[]> {
-    return this.get<ConnectedAccount[]>(this.api.accounts);
+  accounts(): Observable<ConnectedAccountsResponse> {
+    return this.get<ConnectedAccountsResponse>(this.api.accounts);
   }
 
   performanceReport(campaignId?: string): Observable<PerformanceReport> {

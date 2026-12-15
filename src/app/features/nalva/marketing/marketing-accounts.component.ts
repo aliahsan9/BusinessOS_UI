@@ -29,6 +29,7 @@ export class MarketingAccountsComponent implements OnInit {
   readonly accounts = signal<ConnectedAccount[]>([]);
   readonly unavailable = UNAVAILABLE_PLATFORMS;
   readonly loading = signal(true);
+  readonly availabilityReason = signal<string | null>(null);
   readonly error = signal<string | null>(null);
   readonly source = signal<'marketing' | 'integrations'>('marketing');
 
@@ -42,7 +43,8 @@ export class MarketingAccountsComponent implements OnInit {
     this.marketing.accounts().subscribe({
       next: (rows) => {
         this.source.set('marketing');
-        this.accounts.set(rows ?? []);
+        this.accounts.set(rows?.accounts ?? []);
+        this.availabilityReason.set(rows?.reason ?? null);
         this.loading.set(false);
       },
       error: () => {

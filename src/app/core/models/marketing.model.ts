@@ -104,14 +104,10 @@ export interface ResearchReport {
   kind: string;
   title: string;
   body: string;
-  sourcesJson?: string;
-  competitorNamesJson?: string;
-  themesJson?: string;
-  keywordsJson?: string;
-  opportunitiesJson?: string;
+  sourcesJson?: string | null;
+  status?: string;
   generatedAt?: string;
-  agentKey?: string | null;
-  fabricated: boolean;
+  fabricated?: boolean;
 }
 
 export interface OverviewStats {
@@ -124,12 +120,18 @@ export interface OverviewStats {
   contentPublished: number;
   researchReports: number;
   publishJobsPending: number;
-  analyticsSnapshots: number;
+  analyticsSnapshots: number | null;
   hasBrandProfile: boolean;
   dataClassification: string;
 }
 
 /** Connected social account — never includes OAuth tokens. */
+export interface ConnectedAccountsResponse {
+  available: boolean;
+  accounts: ConnectedAccount[];
+  reason?: string;
+}
+
 export interface ConnectedAccount {
   provider: string;
   connectionId?: string | null;
@@ -161,16 +163,12 @@ export interface CalendarResponse {
 
 export interface MarketingPolicy {
   id: string;
-  requireApprovalBeforePublish: boolean;
-  dailyPublishLimit: number;
-  weeklyAiBudgetUsd: number;
-  monthlyAiBudgetUsd: number;
-  timeZoneId: string;
-  dailyCronEnabled: boolean;
-  weeklyCronEnabled: boolean;
-  monthlyCronEnabled: boolean;
-  pausedReason?: string | null;
-  isPaused: boolean;
+  name: string;
+  description?: string | null;
+  rulesJson: string;
+  enabled: boolean;
+  createdAt?: string;
+  updatedAt?: string | null;
 }
 
 export interface PerformanceReport {
@@ -193,14 +191,16 @@ export interface SyncAnalyticsResult {
 export interface PublishJob {
   id: string;
   contentItemId: string;
-  provider: string;
-  accountExternalId: string;
+  provider?: string | null;
+  accountExternalId?: string | null;
   runAtUtc: string;
   status: string;
   attempt: number;
   idempotencyKey: string;
   lastError?: string | null;
   externalPostId?: string | null;
+  publishingAvailable: boolean;
+  message: string;
 }
 
 export interface ScheduleContentRequest {
@@ -212,6 +212,8 @@ export interface ScheduleContentRequest {
 
 export interface UpdateContentRequest {
   title?: string;
+  platform?: string;
+  contentType?: string;
   body?: string;
   caption?: string | null;
   hashtagsJson?: string;

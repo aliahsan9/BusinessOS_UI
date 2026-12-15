@@ -92,7 +92,7 @@ export class MarketingCalendarComponent implements OnInit {
     this.notice.set(null);
     this.error.set(null);
     const iso = new Date(when).toISOString();
-    this.api.updateContent(row.id, { scheduledPublishAt: iso }).subscribe({
+    this.api.reschedule(row.id, iso).subscribe({
       next: () => {
         this.notice.set('Publish time updated. Material schedule changes after approval require reapproval.');
         this.savingId.set(null);
@@ -143,7 +143,7 @@ export class MarketingCalendarComponent implements OnInit {
 
   canDecide(row: ContentItem): boolean {
     const status = (row.approvalStatus || '').toLowerCase();
-    return status === 'review' || status === 'draft' || status === 'pending';
+    return status === 'review';
   }
 
   platformLabel(platform?: string): string {

@@ -163,3 +163,8 @@ API docs, when the API is running in Development: [http://localhost:5162/scalar]
 ## License
 
 See the repository root `LICENSE.txt`.
+
+
+## Marketing workspace
+
+The Nalva Marketing workspace consumes the versioned `/api/v1/marketing` API for persisted brand profiles, campaigns, content approval, scheduling, research, and calculated analytics. Provider accounts and external performance metrics are explicitly unavailable until a supported integration is configured; the UI must not treat local schedule records as successful social publishing.
