@@ -191,14 +191,16 @@ export interface SyncAnalyticsResult {
 export interface PublishJob {
   id: string;
   contentItemId: string;
-  provider: string;
-  accountExternalId: string;
+  provider?: string | null;
+  accountExternalId?: string | null;
   runAtUtc: string;
   status: string;
   attempt: number;
   idempotencyKey: string;
   lastError?: string | null;
   externalPostId?: string | null;
+  publishingAvailable: boolean;
+  message: string;
 }
 
 export interface ScheduleContentRequest {
