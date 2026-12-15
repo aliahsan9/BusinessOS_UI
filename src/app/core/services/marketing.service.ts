@@ -34,7 +34,7 @@ export class MarketingService extends BaseApiService {
     return this.get<BrandProfile>(this.api.brand);
   }
 
-  saveBrand(body: Partial<BrandProfile>): Observable<BrandProfile> {
+  createBrand(body: Partial<BrandProfile>): Observable<BrandProfile> {\n    return this.post<BrandProfile>(this.api.brand, body);\n  }\n\n  saveBrand(body: Partial<BrandProfile>): Observable<BrandProfile> {
     return this.put<BrandProfile>(this.api.brand, body);
   }
 
