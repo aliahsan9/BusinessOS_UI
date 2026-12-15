@@ -83,6 +83,8 @@ export class MarketingStudioComponent implements OnInit {
     this.api.updateContent(row.id, {
       title: row.title,
       body: row.body,
+      platform: row.platform,
+      contentType: row.contentType,
       caption: row.caption,
       hashtagsJson: row.hashtagsJson,
       callToAction: row.callToAction,
