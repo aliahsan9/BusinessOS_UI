@@ -743,9 +743,11 @@ export interface IntegrationHealthItem {
   lastError?: string;
   credentialsExpired: boolean;
   needsReconnect: boolean;
-  openDeadLetters: number;
+  /** Null until dead-letter processing is instrumented. */
+  openDeadLetters: number | null;
   recentFailures: number;
-  recentWebhookFailures: number;
+  /** Null until webhook delivery failures are tracked independently. */
+  recentWebhookFailures: number | null;
   recoveryInstructions: string;
 }
 
@@ -754,9 +756,14 @@ export interface IntegrationHealthDashboard {
   disconnectedCount: number;
   needsReauthCount: number;
   expiredCredentialCount: number;
-  openDeadLetterCount: number;
+  /** Null until a dead-letter store is available. */
+  openDeadLetterCount: number | null;
   recentApiErrorCount: number;
-  rateLimitWarningCount: number;
+  /** Null until rate-limit events are recorded for integrations. */
+  rateLimitWarningCount: number | null;
+  deadLetterTelemetryAvailable: boolean;
+  webhookFailureTelemetryAvailable: boolean;
+  rateLimitTelemetryAvailable: boolean;
   items: IntegrationHealthItem[];
   pendingReconnectActions: string[];
 }
