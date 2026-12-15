@@ -133,6 +133,14 @@ export class MarketingService extends BaseApiService {
     return this.get<ResearchReport[]>(this.api.research, { kind });
   }
 
+  createResearch(body: { title: string; kind?: string; description?: string; body: string; sourcesJson?: string }): Observable<ResearchReport> {
+    return this.post<ResearchReport>(this.api.research, body);
+  }
+
+  createPolicy(body: { name: string; description?: string; rulesJson?: string; enabled?: boolean }): Observable<MarketingPolicy> {
+    return this.post<MarketingPolicy>(this.api.policy, body);
+  }
+
   syncAnalytics(body?: { contentItemId?: string; campaignId?: string; allowSandbox?: boolean }): Observable<SyncAnalyticsResult> {
     return this.post<SyncAnalyticsResult>(`${this.api.analytics}/sync`, body ?? {});
   }
