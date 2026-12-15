@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
+import { map } from 'rxjs/operators';
 import { BaseApiService } from './base-api.service';
 import { API_ENDPOINTS } from '../constants/api.constants';
 import {
@@ -16,8 +17,23 @@ import {
 
 @Injectable({ providedIn: 'root' })
 export class DashboardService extends BaseApiService {
+  /**
+   * Compose the owner dashboard contract from the backend's supported overview
+   * endpoint. The API does not expose /dashboard/summary; using the overview
+   * endpoint avoids a permanent 404 while preserving the shape consumed by state.
+   */
   getSummary(params?: DashboardQueryParams): Observable<OwnerDashboardSummary> {
-    return this.get<OwnerDashboardSummary>(API_ENDPOINTS.dashboard.summary, params);
+    return this.get<DashboardOverviewResponse>(API_ENDPOINTS.dashboard.overview, params).pipe(
+      map((overview) => ({
+        currency: overview.currency ?? 'PKR',
+        dateRange: overview.dateRange,
+        previousDateRange: overview.previousDateRange ?? overview.dateRange,
+        overview,
+        insights: [],
+        priorities: [],
+        recentActivity: [],
+      })),
+    );
   }
 
   getOverview(params?: DashboardQueryParams): Observable<DashboardOverviewResponse> {
