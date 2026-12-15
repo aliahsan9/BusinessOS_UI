@@ -54,7 +54,7 @@ export class MarketingService extends BaseApiService {
     return this.post<Campaign>(this.api.campaigns, body);
   }
 
-  updateCampaign(id: string, body: Partial<Campaign>): Observable<Campaign> {
+  updateCampaign(id: string, body: { title: string; objective: string; targetAudience?: string; strategyBody?: string; startDate?: string | null; endDate?: string | null; budget?: number | null; channel?: string; status?: string }): Observable<Campaign> {
     return this.put<Campaign>(`${this.api.campaigns}/${id}`, body);
   }
 
