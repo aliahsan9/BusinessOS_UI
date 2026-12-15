@@ -78,7 +78,7 @@ export class MarketingService extends BaseApiService {
     return this.put<ContentItem>(`${this.api.content}/${id}`, body);
   }
 
-  submitForReview(id: string): Observable<ContentItem> {
+  archiveContent(id: string): Observable<ContentItem> {\n    return this.post<ContentItem>(`${this.api.content}/${id}/archive`, {});\n  }\n\n  submitForReview(id: string): Observable<ContentItem> {
     return this.post<ContentItem>(`${this.api.content}/${id}/submit`, {});
   }
 
