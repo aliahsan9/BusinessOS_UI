@@ -7,11 +7,11 @@
 @if (health(); as dashboard) {
   <section class="nalva-panel" style="margin-top: 12px;">
     <h3>Integration health</h3>
-    <p class="muted">Summary from the server for this tenant. Reconnect when NeedsReauth or dead letters appear.</p>
+    <p class="muted">Summary from persisted connection and activity records for this tenant. Dead-letter, webhook-failure, and rate-limit telemetry are not yet instrumented and are shown as unavailable rather than zero.</p>
     <div class="pills">
       <span class="pill">Connected: {{ dashboard.connectedCount }}</span>
       <span class="pill">Needs reauth: {{ dashboard.needsReauthCount }}</span>
-      <span class="pill">Dead letters: {{ dashboard.openDeadLetterCount }}</span>
+      <span class="pill">Dead letters: {{ dashboard.deadLetterTelemetryAvailable ? dashboard.openDeadLetterCount : "Not instrumented" }}</span>
       <span class="pill">Recent API errors: {{ dashboard.recentApiErrorCount }}</span>
       @if (dashboard.expiredCredentialCount) {
         <span class="pill">Expired credentials: {{ dashboard.expiredCredentialCount }}</span>
