@@ -130,7 +130,7 @@ export interface OverviewStats {
 }
 
 /** Connected social account — never includes OAuth tokens. */
-export interface ConnectedAccount {
+export interface ConnectedAccountsResponse {\n  available: boolean;\n  accounts: ConnectedAccount[];\n  reason?: string;\n}\n\nexport interface ConnectedAccount {
   provider: string;
   connectionId?: string | null;
   status: string;
@@ -161,16 +161,12 @@ export interface CalendarResponse {
 
 export interface MarketingPolicy {
   id: string;
-  requireApprovalBeforePublish: boolean;
-  dailyPublishLimit: number;
-  weeklyAiBudgetUsd: number;
-  monthlyAiBudgetUsd: number;
-  timeZoneId: string;
-  dailyCronEnabled: boolean;
-  weeklyCronEnabled: boolean;
-  monthlyCronEnabled: boolean;
-  pausedReason?: string | null;
-  isPaused: boolean;
+  name: string;
+  description?: string | null;
+  rulesJson: string;
+  enabled: boolean;
+  createdAt?: string;
+  updatedAt?: string | null;
 }
 
 export interface PerformanceReport {
