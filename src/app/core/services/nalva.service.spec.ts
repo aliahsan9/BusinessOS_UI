@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { NalvaService } from './nalva.service';
+import { NalvaWorkforceBoard } from '../models/nalva.model';
 
 describe('NalvaService workforce board contract', () => {
   let service: NalvaService;
@@ -18,8 +19,21 @@ describe('NalvaService workforce board contract', () => {
   afterEach(() => httpMock.verify());
 
   it('loads the board from the versioned Nalva workforce endpoint', () => {
-    const expected = {
-      overview: {},
+    const expected: NalvaWorkforceBoard = {
+      overview: {
+        activatedAgents: 0,
+        activeAgents: 0,
+        runningExecutions: 0,
+        completedTasks: 0,
+        failedExecutions: 0,
+        pendingApprovals: 0,
+        totalTokens: 0,
+        estimatedCostUsd: 0,
+        costIsEstimate: true,
+        pricingVersion: 'test',
+        workflowRuns: 0,
+        costAlert: false,
+      },
       agents: [],
       activeWorkflows: [],
       recentWorkflows: [],

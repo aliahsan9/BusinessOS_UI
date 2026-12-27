@@ -424,6 +424,7 @@ export interface NalvaSettings {
   alertThresholdPercent: number;
   costAlert: boolean;
   autonomyCeiling: number;
+  emergencyStopEnabled: boolean;
   tokensUsedThisMonth: number;
   estimatedSpendThisMonthUsd: number;
   pricingVersion: string;
