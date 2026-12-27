@@ -1,5 +1,25 @@
-@if (notice()) { <p class="nalva-panel">{{ notice() }}</p> }
+@if (notice()) { <p class="nalva-panel" role="status">{{ notice() }}</p> }
+@if (emergencyStopError()) { <p class="nalva-panel" role="alert">{{ emergencyStopError() }}</p> }
 @if (settings(); as settings) {
+  <section class="nalva-panel" style="margin-bottom: 16px" aria-label="Company emergency stop">
+    <h3>Company-wide emergency stop</h3>
+    <p class="muted">
+      Stop new AI work across this company. Queued tasks are paused, and running plans stop before their next tool call.
+      A tool request that is already in progress may finish within its timeout.
+    </p>
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <strong role="status">
+        {{ settings.emergencyStopEnabled ? 'Emergency stop is ON' : 'AI workforce is enabled' }}
+      </strong>
+      <button class="btn primary" type="button" (click)="toggleEmergencyStop()" [disabled]="savingEmergencyStop()">
+        @if (savingEmergencyStop()) {
+          Saving…
+        } @else {
+          {{ settings.emergencyStopEnabled ? 'Disable emergency stop' : 'Stop all AI work' }}
+        }
+      </button>
+    </div>
+  </section>
   <form class="nalva-panel stack" (submit)="$event.preventDefault(); save()">
     <p class="muted">Used this month: {{ settings.tokensUsedThisMonth }} tokens, estimated ${{ settings.estimatedSpendThisMonthUsd }}. Pricing {{ settings.pricingVersion }}.</p>
     @if (settings.costAlert) { <p>Cost alert is on.</p> }
