@@ -1,4 +1,4 @@
-import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { ComponentFixture, TestBed, fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
@@ -218,7 +218,7 @@ describe('CommandCenterComponent', () => {
     expect(component.overallObjectiveStatus()).toBe('Waiting for your approval');
   }));
 
-  it('streams chat responses while keeping chat separate from workforce assignment', async () => {
+  it('streams chat responses while keeping chat separate from workforce assignment', fakeAsync(() => {
     chat.streamWithFallback.and.callFake(async function* () {
       yield { type: 'token', content: 'Here is ' };
       yield { type: 'token', content: 'a summary.' };
@@ -248,7 +248,7 @@ describe('CommandCenterComponent', () => {
     component.setCenterMode('chat');
     component.draft.set('How are sales this week?');
     component.send();
-    await fixture.whenStable();
+    flushMicrotasks();
     fixture.detectChanges();
 
     expect(chat.streamWithFallback).toHaveBeenCalledWith('How are sales this week?');
@@ -257,5 +257,5 @@ describe('CommandCenterComponent', () => {
     expect(component.messages()[0].response).toBe('Here is a summary.');
     expect(component.messages()[0].toolsUsed).toEqual(['business.summary']);
     expect(component.streaming()).toBeFalse();
-  });
+  }));
 });
