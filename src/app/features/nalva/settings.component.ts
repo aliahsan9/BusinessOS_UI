@@ -35,7 +35,6 @@ export class NalvaSettingsComponent implements OnInit {
       dailyExecutionLimit: current.dailyExecutionLimit,
       alertThresholdPercent: current.alertThresholdPercent,
       autonomyCeiling: current.autonomyCeiling,
-      emergencyStopEnabled: current.emergencyStopEnabled,
     }).subscribe({
       next: (value) => { this.settings.set(value); this.notice.set('Settings saved. API keys stay on the server.'); },
       error: (error: unknown) => this.notice.set(this.errorMessage(error)),

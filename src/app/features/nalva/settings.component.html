@@ -1,11 +1,12 @@
 @if (notice()) { <p class="nalva-panel" role="status">{{ notice() }}</p> }
 @if (emergencyStopError()) { <p class="nalva-panel" role="alert">{{ emergencyStopError() }}</p> }
 @if (settings(); as settings) {
-  <section class="nalva-panel" style="margin-bottom: 16px" aria-label="Company emergency stop">
-    <h3>Company-wide emergency stop</h3>
+  <section class="nalva-panel" style="margin-bottom: 16px" aria-label="Nalva workforce emergency stop">
+    <h3>Nalva workforce emergency stop</h3>
     <p class="muted">
-      Stop new AI work across this company. Queued tasks are paused, and running plans stop before their next tool call.
-      A tool request that is already in progress may finish within its timeout.
+      Stop new work performed by Nalva AI employees and automations. Queued workforce tasks are paused, and running
+      plans stop before their next tool call. This does not disable the separate assistant features or third-party
+      systems already processing a request; an active tool request may finish within its timeout.
     </p>
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
       <strong role="status">
@@ -15,7 +16,7 @@
         @if (savingEmergencyStop()) {
           Saving…
         } @else {
-          {{ settings.emergencyStopEnabled ? 'Disable emergency stop' : 'Stop all AI work' }}
+          {{ settings.emergencyStopEnabled ? 'Disable emergency stop' : 'Stop Nalva workforce' }}
         }
       </button>
     </div>

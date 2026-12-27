@@ -50,6 +50,15 @@ describe('NalvaSettingsComponent emergency stop', () => {
     expect(component.savingEmergencyStop()).toBeFalse();
   });
 
+  it('does not submit a stale emergency-stop state when saving unrelated settings', () => {
+    api.saveSettings.and.returnValue(of(baseSettings));
+
+    component.save();
+
+    const saved = api.saveSettings.calls.mostRecent().args[0] as Record<string, unknown>;
+    expect(Object.prototype.hasOwnProperty.call(saved, 'emergencyStopEnabled')).toBeFalse();
+  });
+
   it('keeps the stop disabled and displays an error when the API rejects the change', () => {
     api.saveSettings.and.returnValue(throwError(() => ({ error: { detail: 'Owner permission is required.' } })));
 
