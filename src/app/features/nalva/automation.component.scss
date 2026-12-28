@@ -1,0 +1,68 @@
+:host { display: block; color: var(--text-primary, #172033); }
+.automation-header { display:flex; justify-content:space-between; align-items:flex-end; gap:1.25rem; flex-wrap:wrap; margin-bottom:1.5rem; }
+.eyebrow { margin:0 0 .45rem; color:var(--text-muted,#718096); font-size:.72rem; font-weight:700; letter-spacing:.12em; }
+h1 { margin:0; font-size:clamp(1.65rem,3vw,2.25rem); font-weight:750; letter-spacing:-.035em; }
+.muted, .panel-heading p, .workflow-card p, .empty-copy { color:var(--text-muted,#718096); }
+.automation-header .muted { margin:.5rem 0 0; max-width:650px; }
+.header-actions,.card-actions,.task-actions { display:flex; gap:.55rem; align-items:center; flex-wrap:wrap; }
+.btn { border:1px solid var(--border-color,#dce2ea); border-radius:9px; padding:.58rem .85rem; background:var(--surface,#fff); color:inherit; text-decoration:none; font-size:.85rem; font-weight:650; cursor:pointer; }
+.btn.primary { background:#173b72; color:#fff; border-color:#173b72; }
+.btn.small { padding:.4rem .62rem; font-size:.78rem; }
+.btn:disabled { opacity:.5; cursor:not-allowed; }
+.automation-tabs { display:flex; gap:.35rem; flex-wrap:wrap; border-bottom:1px solid var(--border-color,#e1e6ee); margin-bottom:1.25rem; }
+.automation-tabs button { border:0; border-bottom:2px solid transparent; background:transparent; color:var(--text-muted,#718096); padding:.75rem .8rem; font-weight:650; cursor:pointer; }
+.automation-tabs button.selected { color:var(--text-primary,#172033); border-bottom-color:#24589b; }
+.automation-tabs span { margin-left:.25rem; font-size:.72rem; opacity:.7; }
+.notice { padding:.8rem 1rem; border-radius:10px; background:var(--surface-subtle,#f1f5f9); margin:0 0 1rem; font-size:.88rem; }
+.notice.error { color:#a32929; background:#fff1f1; }
+.notice.warning { color:#805600; background:#fff8e6; }
+.metric-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.85rem; margin-bottom:1rem; }
+.metric-card,.panel,.workflow-card,.agent-card { background:var(--surface,#fff); border:1px solid var(--border-color,#e1e6ee); border-radius:14px; }
+.metric-card { padding:1rem 1.1rem; min-height:112px; }
+.metric-card span,.metric-card small { display:block; color:var(--text-muted,#718096); font-size:.82rem; }
+.metric-card strong { display:block; margin:.25rem 0; font-size:1.85rem; letter-spacing:-.04em; }
+.metric-card small { font-size:.72rem; }
+.content-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; }
+.panel { padding:1.15rem; min-width:0; }
+.panel-heading { display:flex; justify-content:space-between; align-items:flex-start; gap:1rem; margin-bottom:1rem; }
+.panel-heading h2 { margin:0; font-size:1.05rem; font-weight:720; }
+.panel-heading p { margin:.25rem 0 0; font-size:.82rem; }
+.text-action { border:0; padding:0; color:#24589b; background:transparent; text-decoration:none; font-size:.82rem; font-weight:700; cursor:pointer; white-space:nowrap; }
+.record-list,.task-list { display:flex; flex-direction:column; }
+.record-row,.task-row,.approval-row { display:flex; justify-content:space-between; align-items:center; gap:1rem; padding:.8rem 0; border-top:1px solid var(--border-color,#edf0f4); }
+.record-row:first-child,.task-row:first-child,.approval-row:first-child { border-top:0; }
+.record-main { min-width:0; display:flex; flex-direction:column; gap:.25rem; }
+.record-main strong { font-size:.9rem; overflow-wrap:anywhere; }
+.record-main small { color:var(--text-muted,#718096); font-size:.75rem; }
+.status { display:inline-flex; align-items:center; width:max-content; border-radius:99px; padding:.25rem .55rem; background:#edf0f4; color:#526071; font-size:.7rem; font-weight:750; text-transform:capitalize; white-space:nowrap; }
+.status[data-tone="success"] { background:#e8f6ee; color:#187044; }
+.status[data-tone="danger"] { background:#fff0f0; color:#ad3030; }
+.status[data-tone="warning"] { background:#fff5df; color:#8a5a00; }
+.workflow-grid,.agent-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.85rem; }
+.workflow-card,.agent-card { padding:1rem; }
+.card-top { display:flex; justify-content:space-between; align-items:center; gap:.5rem; flex-wrap:wrap; }
+.trigger { color:var(--text-muted,#718096); font-size:.75rem; }
+.workflow-card h3,.agent-card h3 { margin:.8rem 0 .3rem; font-size:1rem; font-weight:720; }
+.workflow-card p,.agent-card p { margin:0; font-size:.82rem; }
+.workflow-meta,.agent-stats { display:flex; gap:.85rem; flex-wrap:wrap; margin:1rem 0; color:var(--text-muted,#718096); font-size:.74rem; }
+.card-actions { padding-top:.8rem; border-top:1px solid var(--border-color,#edf0f4); }
+.table-wrap { overflow-x:auto; }
+table { width:100%; border-collapse:collapse; font-size:.82rem; }
+th,td { padding:.75rem .6rem; text-align:left; border-bottom:1px solid var(--border-color,#edf0f4); vertical-align:middle; }
+th { color:var(--text-muted,#718096); font-size:.72rem; text-transform:uppercase; letter-spacing:.04em; }
+.task-row { align-items:flex-start; }
+.task-actions { justify-content:flex-end; }
+.danger-button { color:#a32929; }
+.error-copy { color:#a32929 !important; }
+.approval-row { align-items:flex-start; }
+.approval-row .record-main p { margin:.25rem 0 0; color:var(--text-muted,#718096); font-size:.78rem; overflow-wrap:anywhere; }
+.agent-stats { margin-bottom:0; }
+.agent-stats strong { color:var(--text-primary,#172033); }
+.empty-copy { padding:1rem 0; margin:0; font-size:.85rem; }
+.empty-state { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:260px; gap:.5rem; color:var(--text-muted,#718096); text-align:center; }
+.empty-state p { margin:0; font-size:.84rem; }
+.loader { width:24px; height:24px; border:2px solid #d9e0ea; border-top-color:#24589b; border-radius:50%; animation:spin .8s linear infinite; }
+@keyframes spin { to { transform:rotate(360deg); } }
+@media (max-width:1050px) { .metric-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (max-width:720px) { .content-grid,.workflow-grid,.agent-grid { grid-template-columns:1fr; } .automation-header { align-items:flex-start; } .header-actions { width:100%; } .header-actions .btn { flex:1; text-align:center; } .record-row,.approval-row { align-items:flex-start; } .task-row { flex-direction:column; } .task-actions { justify-content:flex-start; } }
+@media (max-width:420px) { .metric-grid { grid-template-columns:1fr 1fr; gap:.55rem; } .metric-card { padding:.8rem; min-height:100px; } .metric-card strong { font-size:1.5rem; } .automation-tabs { overflow-x:auto; flex-wrap:nowrap; } .automation-tabs button { white-space:nowrap; } }
