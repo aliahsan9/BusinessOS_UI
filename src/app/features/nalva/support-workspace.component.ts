@@ -1,7 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { forkJoin, of } from 'rxjs';
+import { forkJoin, of, OperatorFunction } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { NalvaService } from '../../core/services/nalva.service';
 import { ApiError } from '../../core/models/api-error.model';
@@ -52,7 +52,7 @@ export class NalvaSupportWorkspaceComponent implements OnInit {
     this.error.set(null);
     this.notice.set(null);
     const failures: string[] = [];
-    const recover = <T>(label: string, fallback: T) => catchError(() => {
+    const recover = <T>(label: string, fallback: T): OperatorFunction<T, T> => catchError(() => {
       failures.push(label);
       return of(fallback);
     });

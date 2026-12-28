@@ -21,7 +21,7 @@
 
   @if (loading()) {
     <p class="muted">Loading tenant Sales Agent data…</p>
-  } @else if (agent(); as current) {
+  } @else { @if (agent(); as current) {
     <div class="agent-summary">
       <div><span class="muted">Agent status</span><strong>{{ current.status }}</strong></div>
       <div><span class="muted">Health</span><strong>{{ current.health }}</strong></div>
@@ -143,5 +143,6 @@
     </section>
 
     <p class="footnote">This workspace uses the tenant-scoped agent catalog, task queue, executions, approvals, and knowledge APIs. Dedicated CRM lead pipelines, prospect records, email campaign management, and sales analytics are not exposed by the current backend API, so they are not represented as live features here.</p>
+  }
   }
 </section>
