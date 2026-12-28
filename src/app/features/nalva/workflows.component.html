@@ -1,65 +1,69 @@
-<header class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-  <div>
-    <h2>Navla workflow definitions</h2>
-    <p class="muted mb-0">Company automation definitions from <code>GET /nalva/workflows</code>.</p>
-  </div>
-  <div class="d-flex gap-2">
-    <a class="btn" [routerLink]="routes.nalva.builder">Open builder</a>
-    <a class="btn" [routerLink]="routes.nalva.automation">Automation</a>
-    <button class="btn" type="button" (click)="load()" [disabled]="loading()">Refresh</button>
-  </div>
-</header>
-
-@if (notice()) { <p class="nalva-panel" role="status">{{ notice() }}</p> }
-@if (loading()) { <p class="muted" role="status">Loading workflows…</p> }
-@if (error()) { <p class="nalva-panel" role="alert">{{ error() }}</p> }
-@if (!loading() && !error()) {
-  @if (workflows().length === 0) {
-    <p class="muted">No workflow definitions yet. Create one in the builder.</p>
-  } @else {
-    <div class="table-responsive">
-      <table class="table align-middle">
-        <thead>
-          <tr>
-            <th>Name</th>
-            <th>Trigger</th>
-            <th>Schedule</th>
-            <th>Status</th>
-            <th>Next run</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (workflow of workflows(); track workflow.id) {
-            <tr>
-              <td>
-                <strong>{{ workflow.name }}</strong>
-                <div class="muted small">{{ workflow.description || workflow.key }}</div>
-              </td>
-              <td>{{ workflow.triggerKind }}</td>
-              <td>
-                @if (workflow.triggerKind === 'Scheduled') {
-                  {{ workflow.recurrenceKind || 'Interval' }}
-                  @if (workflow.intervalMinutes) { · every {{ workflow.intervalMinutes }}m }
-                  @if (workflow.localTimeOfDay) { · {{ workflow.localTimeOfDay }} }
-                } @else { — }
-              </td>
-              <td>
-                <span class="pill">{{ workflow.isActive ? 'Active' : 'Inactive' }}</span>
-                @if (workflow.isPaused) { <span class="pill">Paused</span> }
-              </td>
-              <td>{{ workflow.nextRunAt ? (workflow.nextRunAt | date:'short') : '—' }}</td>
-              <td>
-                <button class="btn btn-sm" type="button"
-                  [disabled]="actingId() !== null"
-                  (click)="setActive(workflow, !workflow.isActive)">
-                  {{ workflow.isActive ? 'Deactivate' : 'Activate' }}
-                </button>
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
+<main class="workflow-page">
+  <header class="workflow-header">
+    <div><p class="workflow-eyebrow">NALVA AUTOMATION</p><h1>Workflows</h1><p class="workflow-subtitle">Coordinate agents, automate repeatable work, and monitor workflow activity for this company.</p></div>
+    <div class="workflow-header-actions">
+      <button class="workflow-btn workflow-btn--secondary" type="button" (click)="load()" [disabled]="loading() || actingId() !== null">{{ loading() ? 'Refreshing…' : 'Refresh' }}</button>
+      <a class="workflow-btn workflow-btn--primary" [routerLink]="routes.nalva.builder">Create workflow <span aria-hidden="true">↗</span></a>
     </div>
-  }
-}
+  </header>
+  @if (notice()) { <div class="workflow-alert workflow-alert--success" role="status">{{ notice() }}</div> }
+  @if (error()) { <div class="workflow-alert workflow-alert--error" role="alert">{{ error() }}</div> }
+  <section class="workflow-metrics" aria-label="Workflow summary">
+    <article class="workflow-metric"><span>Total workflows</span><strong>{{ workflows().length }}</strong><small>Saved definitions</small></article>
+    <article class="workflow-metric"><span>Active</span><strong>{{ activeCount() }}</strong><small>Enabled and not paused</small></article>
+    <article class="workflow-metric"><span>Paused</span><strong>{{ pausedCount() }}</strong><small>Temporarily on hold</small></article>
+    <article class="workflow-metric"><span>Inactive</span><strong>{{ inactiveCount() }}</strong><small>Not currently enabled</small></article>
+  </section>
+  <section class="workflow-section">
+    <div class="workflow-section-heading"><div><p class="workflow-eyebrow">AUTOMATION LIBRARY</p><h2>Company workflows</h2><p>Review each workflow's trigger, agent steps, and execution controls.</p></div><a [routerLink]="routes.nalva.automation">Automation dashboard →</a></div>
+    @if (loading()) { <div class="workflow-empty"><strong>Loading workflows</strong><p>Retrieving company workflow definitions…</p></div> }
+    @else if (!error() && workflows().length === 0) {
+      <div class="workflow-empty"><div class="workflow-empty-mark">+</div><strong>No workflows created yet</strong><p>Build your first workflow to define a trigger and the agent responsible for each step.</p><a class="workflow-btn workflow-btn--primary" [routerLink]="routes.nalva.builder">Build your first workflow</a></div>
+    } @else if (!error()) {
+      <div class="workflow-list">
+        @for (workflow of workflows(); track workflow.id) {
+          <article class="workflow-card"><div class="workflow-card-main">
+            <div class="workflow-card-top"><div class="workflow-title-group"><span class="workflow-symbol" aria-hidden="true">↗</span><div><h3>{{ workflow.name }}</h3><p>{{ workflow.description || workflow.key }}</p></div></div>
+              <span class="workflow-status" [attr.data-state]="workflow.isCancelled ? 'cancelled' : workflow.isPaused ? 'paused' : workflow.isActive ? 'active' : 'inactive'">{{ workflow.isCancelled ? 'Cancelled' : workflow.isPaused ? 'Paused' : workflow.isActive ? 'Active' : 'Inactive' }}</span>
+            </div>
+            <div class="workflow-facts">
+              <div><span>TRIGGER</span><strong>{{ triggerDescription(workflow) }}</strong></div>
+              <div><span>STEPS</span><strong>{{ workflow.steps?.length || 0 }} agent steps</strong></div>
+              <div><span>NEXT RUN</span><strong>{{ workflow.nextRunAt ? (workflow.nextRunAt | date:'medium') : 'Not scheduled' }}</strong></div>
+              <div><span>LAST RUN</span><strong>{{ workflow.lastRunAt ? (workflow.lastRunAt | date:'medium') : 'No recorded run' }}</strong></div>
+            </div>
+            @if (workflow.lastFailure) { <div class="workflow-failure"><strong>Latest failure</strong><span>{{ workflow.lastFailure }}</span></div> }
+            <div class="workflow-card-footer">
+              <button class="workflow-text-btn" type="button" (click)="toggleDetails(workflow.id)">{{ expandedId() === workflow.id ? 'Hide steps ↑' : 'View steps ↓' }}</button>
+              <div class="workflow-actions">
+                <button class="workflow-btn workflow-btn--secondary" type="button" (click)="run(workflow, true)" [disabled]="actingId() !== null">{{ actingId() === workflow.id ? 'Working…' : 'Test run' }}</button>
+                <button class="workflow-btn workflow-btn--secondary" type="button" (click)="setActive(workflow, !workflow.isActive)" [disabled]="actingId() !== null">{{ workflow.isActive ? 'Deactivate' : 'Activate' }}</button>
+                <button class="workflow-btn workflow-btn--primary" type="button" (click)="run(workflow, false)" [disabled]="actingId() !== null || !workflow.isActive">Run now</button>
+              </div>
+            </div>
+            @if (expandedId() === workflow.id) {
+              <div class="workflow-steps"><div class="workflow-steps-heading"><strong>Workflow sequence</strong><span>{{ workflow.steps?.length || 0 }} steps</span></div>
+                @if (!workflow.steps?.length) { <p class="workflow-muted">No steps are defined for this workflow.</p> }
+                @else { @for (step of workflow.steps; track step.key; let index = $index) {
+                  <div class="workflow-step"><span class="workflow-step-number">{{ index + 1 }}</span><div><strong>{{ step.objective }}</strong><p>Agent: {{ step.agentKey }} · {{ step.tools?.length || 0 }} configured tools</p>@if (step.condition) { <small>Condition: {{ step.condition }}</small> }</div></div>
+                } }
+              </div>
+            }
+          </div></article>
+        }
+      </div>
+    }
+  </section>
+  <section class="workflow-section workflow-activity">
+    <div class="workflow-section-heading"><div><p class="workflow-eyebrow">EXECUTION HISTORY</p><h2>Recent activity</h2><p>Latest workflow runs recorded by the platform.</p></div><button class="workflow-text-btn" type="button" (click)="loadRuns()" [disabled]="runsLoading()">Refresh activity</button></div>
+    @if (runsLoading()) { <div class="workflow-empty workflow-empty--small">Loading recent activity…</div> }
+    @else if (runsError()) { <div class="workflow-alert workflow-alert--error" role="alert">{{ runsError() }}</div> }
+    @else if (!runs().length) { <div class="workflow-empty workflow-empty--small"><strong>No workflow runs recorded</strong><p>Run a workflow or use Test run to see execution activity here.</p></div> }
+    @else { <div class="workflow-run-list">@for (run of runs(); track run.id) {
+      <article class="workflow-run"><span class="workflow-run-indicator" [attr.data-state]="run.status.toLowerCase()"></span>
+        <div class="workflow-run-info"><strong>{{ run.workflowName || workflowName(run.definitionId) }}</strong><span>{{ run.startedAt | date:'medium' }} · {{ run.triggerSource || (run.isDryRun ? 'Test run' : 'Manual run') }}</span>@if (run.summary || run.error) { <p>{{ run.error || run.summary }}</p> }</div>
+        <span class="workflow-status" [attr.data-state]="run.status.toLowerCase()">{{ run.status }}</span>
+      </article>
+    }</div> }
+  </section>
+</main>
