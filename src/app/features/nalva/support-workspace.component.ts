@@ -1,173 +1,149 @@
-import { DatePipe, DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { forkJoin, of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 import { NalvaService } from '../../core/services/nalva.service';
 import { ApiError } from '../../core/models/api-error.model';
-import { SupportOverview, SupportTicketDetail, SupportTicketListItem } from '../../core/models/support.model';
+import { NalvaAgentCard, NalvaApproval, NalvaExecution, NalvaKnowledge, NalvaTask } from '../../core/models/nalva.model';
 
 @Component({
   selector: 'app-nalva-support-workspace',
   standalone: true,
-  imports: [DatePipe, DecimalPipe, FormsModule],
+  imports: [DatePipe, FormsModule],
   templateUrl: './support-workspace.component.html',
   styleUrls: ['./nalva.shared.scss', './support-workspace.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class NalvaSupportWorkspaceComponent implements OnInit {
   private readonly api = inject(NalvaService);
-  private readonly route = inject(ActivatedRoute);
 
-  readonly overview = signal<SupportOverview | null>(null);
-  readonly tickets = signal<SupportTicketListItem[]>([]);
-  readonly selected = signal<SupportTicketDetail | null>(null);
+  readonly agent = signal<NalvaAgentCard | null>(null);
+  readonly tasks = signal<NalvaTask[]>([]);
+  readonly executions = signal<NalvaExecution[]>([]);
+  readonly approvals = signal<NalvaApproval[]>([]);
+  readonly knowledge = signal<NalvaKnowledge[]>([]);
   readonly loading = signal(true);
+  readonly refreshing = signal(false);
   readonly working = signal(false);
+  readonly workingTaskId = signal<string | null>(null);
   readonly error = signal<string | null>(null);
   readonly notice = signal<string | null>(null);
-  readonly statusFilter = signal<string>('');
-  readonly replyDraft = signal('');
-  readonly sandboxBody = signal('What is your return policy?');
+  readonly partialErrors = signal<string[]>([]);
+  readonly objective = signal('');
+  readonly priority = signal(2);
+
+  readonly isActive = computed(() => {
+    const status = this.agent()?.status?.toLowerCase() ?? '';
+    return status === 'active' || status === 'running';
+  });
+  readonly openTasks = computed(() => this.tasks().filter(task => !['completed', 'cancelled'].includes(task.status.toLowerCase())));
+  readonly pendingApprovals = computed(() => this.approvals().filter(item => item.status.toLowerCase() === 'pending'));
+  readonly failedTasks = computed(() => this.tasks().filter(task => ['failed', 'deadletter', 'blocked'].includes(task.status.toLowerCase())));
+  readonly completedTasks = computed(() => this.tasks().filter(task => ['completed', 'succeeded'].includes(task.status.toLowerCase())));
 
   ngOnInit(): void {
-    const ticketId = this.route.snapshot.queryParamMap.get('ticket');
-    this.reload(ticketId);
+    this.load();
   }
 
-  reload(selectId?: string | null): void {
+  load(): void {
     this.loading.set(true);
+    this.refreshing.set(true);
     this.error.set(null);
-    const status = this.statusFilter() || undefined;
-    this.api.supportOverview().subscribe({
-      next: (overview) => this.overview.set(overview),
-      error: (err: ApiError) => this.error.set(err.detail || err.title || 'Could not load support overview.'),
-    });
-    this.api.supportTickets(status).subscribe({
-      next: (rows) => {
-        this.tickets.set(rows);
-        this.loading.set(false);
-        const pick = selectId || rows[0]?.id;
-        if (pick) this.openTicket(pick);
-      },
-      error: (err: ApiError) => {
-        this.error.set(err.detail || err.title || 'Could not load support tickets.');
-        this.loading.set(false);
-      },
-    });
-  }
-
-  setStatusFilter(value: string): void {
-    this.statusFilter.set(value);
-    this.reload(this.selected()?.id);
-  }
-
-  openTicket(id: string): void {
-    this.api.supportTicket(id).subscribe({
-      next: (ticket) => {
-        this.selected.set(ticket);
-        this.replyDraft.set('');
-      },
-      error: (err: ApiError) => this.error.set(err.detail || err.title || 'Could not load ticket.'),
-    });
-  }
-
-  sendSandbox(): void {
-    if (this.working()) return;
-    this.working.set(true);
     this.notice.set(null);
-    this.api.supportInbound({
-      channel: 'sandbox',
-      body: this.sandboxBody(),
-      subject: 'Sandbox inquiry',
-      processWithAgent: true,
-      idempotencyKey: `ui-sandbox-${Date.now()}`,
+    const failures: string[] = [];
+    const recover = <T>(label: string, fallback: T) => catchError(() => {
+      failures.push(label);
+      return of(fallback);
+    });
+
+    forkJoin({
+      agents: this.api.myAgents().pipe(recover('Agent catalog', [] as NalvaAgentCard[])),
+      tasks: this.api.tasks('support').pipe(recover('Support agent tasks', [] as NalvaTask[])),
+      executions: this.api.executions('support').pipe(recover('Support agent executions', [] as NalvaExecution[])),
+      approvals: this.api.approvals('Pending').pipe(recover('Pending approvals', [] as NalvaApproval[])),
+      knowledge: this.api.knowledge('support').pipe(recover('Support knowledge', [] as NalvaKnowledge[])),
     }).subscribe({
-      next: (result) => {
-        this.notice.set(result.summary);
-        this.working.set(false);
-        this.reload(result.ticketId);
+      next: data => {
+        this.agent.set(data.agents.find(item => item.key === 'support') ?? null);
+        this.tasks.set(data.tasks);
+        this.executions.set(data.executions);
+        this.approvals.set(data.approvals.filter(item => item.agentKey === 'support'));
+        this.knowledge.set(data.knowledge);
+        this.partialErrors.set(failures);
+        this.loading.set(false);
+        this.refreshing.set(false);
       },
       error: (err: ApiError) => {
-        this.error.set(err.detail || err.title || 'Inbound processing failed.');
+        this.error.set(err.detail || err.title || 'Support workspace data could not be loaded.');
+        this.loading.set(false);
+        this.refreshing.set(false);
+      },
+    });
+  }
+
+  activateAgent(): void {
+    if (this.working() || this.isActive()) return;
+    this.working.set(true);
+    this.error.set(null);
+    this.api.activate('support').subscribe({
+      next: agent => {
+        this.agent.set(agent);
+        this.notice.set('Customer Support agent activated.');
+        this.working.set(false);
+        this.load();
+      },
+      error: (err: ApiError) => {
+        this.error.set(err.detail || err.title || 'Could not activate the Support agent.');
         this.working.set(false);
       },
     });
   }
 
-  reply(sendToCustomer = true): void {
-    const ticket = this.selected();
-    const body = this.replyDraft().trim();
-    if (!ticket || !body || this.working()) return;
+  enqueueTask(): void {
+    const objective = this.objective().trim();
+    if (!objective || this.working() || !this.isActive()) return;
     this.working.set(true);
-    this.api.supportReply(ticket.id, body, {
-      sendToCustomer,
-      isInternalNote: !sendToCustomer,
-      channel: ticket.channel,
-    }).subscribe({
-      next: () => {
+    this.error.set(null);
+    this.api.enqueue('support', objective, { priority: this.priority() }).subscribe({
+      next: task => {
+        this.tasks.update(rows => [task, ...rows.filter(item => item.id !== task.id)]);
+        this.objective.set('');
+        this.notice.set('Support task added to the agent queue.');
         this.working.set(false);
-        this.notice.set(sendToCustomer ? 'Reply submitted to the channel adapter.' : 'Internal note saved.');
-        this.openTicket(ticket.id);
-        this.reload(ticket.id);
       },
       error: (err: ApiError) => {
-        this.error.set(err.detail || err.title || 'Reply failed.');
+        this.error.set(err.detail || err.title || 'Could not queue the support task.');
         this.working.set(false);
       },
     });
   }
 
-  escalate(): void {
-    const ticket = this.selected();
-    if (!ticket || this.working()) return;
-    this.working.set(true);
-    this.api.supportEscalate(ticket.id, 'Owner requested escalation from the Support workspace.', ticket.recommendedAction || undefined).subscribe({
-      next: (updated) => {
-        this.selected.set(updated);
-        this.working.set(false);
-        this.notice.set('Ticket escalated.');
-        this.reload(updated.id);
+  taskAction(task: NalvaTask, action: 'pause' | 'resume' | 'retry' | 'cancel'): void {
+    if (this.workingTaskId()) return;
+    this.workingTaskId.set(task.id);
+    const request = action === 'pause' ? this.api.pauseTask(task.id)
+      : action === 'resume' ? this.api.resumeTask(task.id)
+      : action === 'retry' ? this.api.retryTask(task.id)
+      : this.api.cancelTask(task.id);
+    request.subscribe({
+      next: updated => {
+        this.tasks.update(rows => rows.map(item => item.id === updated.id ? updated : item));
+        this.notice.set(`Task updated: ${updated.status}.`);
+        this.workingTaskId.set(null);
       },
       error: (err: ApiError) => {
-        this.error.set(err.detail || err.title || 'Escalation failed.');
-        this.working.set(false);
+        this.error.set(err.detail || err.title || `Could not ${action} the task.`);
+        this.workingTaskId.set(null);
       },
     });
   }
 
-  resolve(): void {
-    const ticket = this.selected();
-    if (!ticket || this.working()) return;
-    this.working.set(true);
-    this.api.supportResolve(ticket.id, 'Resolved from Support workspace.').subscribe({
-      next: (updated) => {
-        this.selected.set(updated);
-        this.working.set(false);
-        this.notice.set('Ticket resolved.');
-        this.reload(updated.id);
-      },
-      error: (err: ApiError) => {
-        this.error.set(err.detail || err.title || 'Resolve failed.');
-        this.working.set(false);
-      },
-    });
-  }
-
-  takeover(enabled: boolean): void {
-    const ticket = this.selected();
-    if (!ticket || this.working()) return;
-    this.working.set(true);
-    this.api.supportTakeover(ticket.id, enabled, enabled ? 'Human takeover enabled.' : 'AI handling resumed.').subscribe({
-      next: (updated) => {
-        this.selected.set(updated);
-        this.working.set(false);
-        this.notice.set(enabled ? 'Human takeover enabled.' : 'AI handling resumed.');
-        this.reload(updated.id);
-      },
-      error: (err: ApiError) => {
-        this.error.set(err.detail || err.title || 'Takeover failed.');
-        this.working.set(false);
-      },
-    });
+  statusTone(status: string): string {
+    const value = status?.toLowerCase() ?? '';
+    if (['active', 'completed', 'succeeded', 'approved'].includes(value)) return 'success';
+    if (['failed', 'deadletter', 'blocked', 'rejected'].includes(value)) return 'danger';
+    if (['running', 'pending', 'queued', 'awaitingapproval'].includes(value)) return 'warning';
+    return 'neutral';
   }
 }
