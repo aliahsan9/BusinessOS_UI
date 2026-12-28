@@ -1,7 +1,7 @@
 <header class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
   <div>
     <h2>AI workforce overview</h2>
-    <p class="muted mb-0">Live tenant-scoped metrics from the Navla workforce API.</p>
+    <p class="muted mb-0">Live tenant-scoped metrics from the Nalva workforce API.</p>
   </div>
   <button class="btn" type="button" (click)="load()" [disabled]="loading()">Refresh</button>
 </header>
@@ -33,6 +33,10 @@
   }
   @if (data.costAlert) {
     <p class="nalva-panel mt-2" role="status">A cost alert is active for this company.</p>
+  }
+
+  @if (recommendationUnavailable()) {
+    <p class="nalva-panel mt-4" role="status">Workforce recommendations are temporarily unavailable. Your live overview metrics, queued tasks, and pending approvals are still available.</p>
   }
 
   @if (recommendation(); as pack) {
