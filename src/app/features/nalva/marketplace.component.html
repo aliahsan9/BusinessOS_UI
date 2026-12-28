@@ -1,17 +1,17 @@
 <header class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
   <div>
-    <h2>{{ mine() ? 'My Navla agents' : 'Navla marketplace' }}</h2>
+    <h2>{{ mine() ? 'My Nalva agents' : 'Nalva marketplace' }}</h2>
     <p class="muted mb-0">
       {{ mine()
-        ? 'Agents activated for this company. Activation and tool configuration use the /nalva APIs.'
-        : 'Browse the Navla workforce catalog available to your business.' }}
+        ? 'Manage the agents available to this company. Activate the agents you need and configure their tools.'
+        : 'Browse the Nalva workforce catalog available to your business.' }}
     </p>
   </div>
   <button class="btn" type="button" (click)="load()" [disabled]="loading()">Refresh</button>
 </header>
 
 @if (mine()) {
-  <p class="nalva-panel" role="note">Manage which agents are active for this company. Changes are tenant-specific.</p>
+  <p class="nalva-panel" role="note">Activate or deactivate agents for this company. Changes are tenant-specific.</p>
 }
 @if (loading()) {
   <p class="muted" role="status">Loading agents…</p>
@@ -33,7 +33,7 @@
   </label>
 
   @if (visible().length === 0) {
-    <p class="muted">{{ mine() ? 'No agents are activated for this company yet.' : 'No agents are available in this category.' }}</p>
+    <p class="muted">{{ mine() ? 'No agents are available in the catalog yet. Try refreshing or check the Nalva API.' : 'No agents are available in this category.' }}</p>
   } @else {
     <section class="nalva-cards">
       @for (agent of visible(); track agent.key) {
