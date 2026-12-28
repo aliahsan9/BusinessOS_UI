@@ -1,357 +1,173 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
-import { forkJoin } from 'rxjs';
-import { NalvaService } from '../../core/services/nalva.service';
+import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { catchError, forkJoin, of } from 'rxjs';
 import { ApiError } from '../../core/models/api-error.model';
-import {
-  DeliveryTracking,
-  DemandInsight,
-  InventoryRisk,
-  PreparedPurchaseOrder,
-  ProcurementActivity,
-  ProcurementAutomationSettings,
-  ProcurementOverview,
-  ProcurementRecommendation,
-  SupplierOption,
-} from '../../core/models/procurement-agent.model';
+import { InventoryAnalytics, InventorySummary } from '../../core/models/inventory.model';
+import { NalvaAgentCard, NalvaApproval, NalvaExecution, NalvaKnowledge, NalvaTask } from '../../core/models/nalva.model';
+import { PurchaseOrderDto } from '../../core/models/purchase-order.model';
+import { SupplierDto } from '../../core/models/supplier.model';
+import { InventoryService } from '../../core/services/inventory.service';
+import { NalvaService } from '../../core/services/nalva.service';
+import { PurchaseOrderService } from '../../core/services/purchase-order.service';
+import { SupplierService } from '../../core/services/supplier.service';
 
 @Component({
   selector: 'app-nalva-procurement-workspace',
   standalone: true,
-  imports: [DatePipe, DecimalPipe, FormsModule],
+  imports: [DatePipe, DecimalPipe],
   templateUrl: './procurement-workspace.component.html',
   styleUrls: ['./nalva.shared.scss', './procurement-workspace.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class NalvaProcurementWorkspaceComponent implements OnInit {
-  private readonly api = inject(NalvaService);
+  private readonly nalva = inject(NalvaService);
+  private readonly inventoryApi = inject(InventoryService);
+  private readonly purchaseOrdersApi = inject(PurchaseOrderService);
+  private readonly suppliersApi = inject(SupplierService);
 
-  readonly overview = signal<ProcurementOverview | null>(null);
-  readonly risks = signal<InventoryRisk[]>([]);
-  readonly demand = signal<DemandInsight[]>([]);
-  readonly recommendations = signal<ProcurementRecommendation[]>([]);
-  readonly deliveries = signal<DeliveryTracking[]>([]);
-  readonly activity = signal<ProcurementActivity[]>([]);
-  readonly automation = signal<ProcurementAutomationSettings | null>(null);
-  readonly supplierOptions = signal<SupplierOption[]>([]);
-  readonly lastPrepared = signal<PreparedPurchaseOrder | null>(null);
-
+  readonly agent = signal<NalvaAgentCard | null>(null);
+  readonly inventory = signal<InventoryAnalytics | null>(null);
+  readonly lowStock = signal<InventorySummary[]>([]);
+  readonly outOfStock = signal<InventorySummary[]>([]);
+  readonly reorderProducts = signal<InventorySummary[]>([]);
+  readonly purchaseOrders = signal<PurchaseOrderDto[]>([]);
+  readonly suppliers = signal<SupplierDto[]>([]);
+  readonly tasks = signal<NalvaTask[]>([]);
+  readonly executions = signal<NalvaExecution[]>([]);
+  readonly approvals = signal<NalvaApproval[]>([]);
+  readonly knowledge = signal<NalvaKnowledge[]>([]);
   readonly loading = signal(true);
   readonly working = signal(false);
-  readonly comparing = signal(false);
+  readonly savingTaskId = signal<string | null>(null);
   readonly error = signal<string | null>(null);
+  readonly warning = signal<string | null>(null);
   readonly notice = signal<string | null>(null);
+  readonly objective = signal('Review current stock and reorder levels. Identify products at risk, summarize recorded purchase history, and recommend next actions. Do not create or submit a purchase order without approval.');
+  readonly priority = signal(2);
 
-  readonly selectedRecommendationId = signal<string>('');
-  readonly compareQuantity = signal<number>(1);
-  readonly selectedSupplierId = signal<string>('');
-
-  readonly receivePurchaseOrderId = signal('');
-  readonly receivePurchaseItemId = signal('');
-  readonly receiveQuantity = signal<number>(0);
-  readonly receiveDamaged = signal<number>(0);
-  readonly receiveNotes = signal('');
-
-  readonly selectedRecommendation = computed(() => {
-    const id = this.selectedRecommendationId();
-    return this.recommendations().find((r) => r.id === id) ?? null;
-  });
-
-  readonly risksByKind = computed(() => {
-    const groups = new Map<string, InventoryRisk[]>();
-    for (const risk of this.risks()) {
-      const key = risk.riskKind || 'other';
-      const list = groups.get(key) ?? [];
-      list.push(risk);
-      groups.set(key, list);
-    }
-    return [...groups.entries()].map(([kind, rows]) => ({ kind, rows }));
-  });
-
-  ngOnInit(): void {
-    this.reload();
-  }
+  ngOnInit(): void { this.reload(); }
 
   reload(): void {
     this.loading.set(true);
     this.error.set(null);
+    this.warning.set(null);
+    const failed: string[] = [];
+
     forkJoin({
-      overview: this.api.procurementOverview(),
-      risks: this.api.procurementRisks(),
-      demand: this.api.procurementDemand(),
-      recommendations: this.api.procurementRecommendations(),
-      deliveries: this.api.procurementDeliveries(),
-      activity: this.api.procurementActivity(),
-      automation: this.api.procurementAutomation(),
+      agents: this.nalva.marketplace().pipe(catchError(() => { failed.push('agent catalog'); return of([] as NalvaAgentCard[]); })),
+      inventory: this.inventoryApi.getAnalytics().pipe(catchError(() => { failed.push('inventory analytics'); return of(null); })),
+      lowStock: this.inventoryApi.getLowStock().pipe(catchError(() => { failed.push('low-stock records'); return of([] as InventorySummary[]); })),
+      outOfStock: this.inventoryApi.getOutOfStock().pipe(catchError(() => { failed.push('out-of-stock records'); return of([] as InventorySummary[]); })),
+      reorder: this.inventoryApi.getReorderProducts().pipe(catchError(() => { failed.push('reorder suggestions'); return of([] as InventorySummary[]); })),
+      orders: this.purchaseOrdersApi.getAll({ page: 1, pageSize: 10, sortBy: 'purchaseDate', sortOrder: 'desc' })
+        .pipe(catchError(() => { failed.push('purchase orders'); return of({ items: [], page: 1, pageSize: 10, totalCount: 0, totalPages: 0, hasPreviousPage: false, hasNextPage: false }); })),
+      suppliers: this.suppliersApi.getAll({ page: 1, pageSize: 10, sortBy: 'name', sortOrder: 'asc' })
+        .pipe(catchError(() => { failed.push('suppliers'); return of({ items: [], page: 1, pageSize: 10, totalCount: 0, totalPages: 0, hasPreviousPage: false, hasNextPage: false }); })),
+      tasks: this.nalva.tasks('procurement').pipe(catchError(() => { failed.push('agent task queue'); return of([] as NalvaTask[]); })),
+      executions: this.nalva.executions('procurement').pipe(catchError(() => { failed.push('execution history'); return of([] as NalvaExecution[]); })),
+      approvals: this.nalva.approvals().pipe(catchError(() => { failed.push('approvals'); return of([] as NalvaApproval[]); })),
+      knowledge: this.nalva.knowledge('procurement').pipe(catchError(() => { failed.push('agent knowledge'); return of([] as NalvaKnowledge[]); })),
     }).subscribe({
       next: (data) => {
-        this.overview.set(data.overview);
-        this.risks.set(data.risks);
-        this.demand.set(data.demand);
-        this.recommendations.set(data.recommendations);
-        this.deliveries.set(data.deliveries);
-        this.activity.set(data.activity);
-        this.automation.set(data.automation);
-
-        const current = this.selectedRecommendationId();
-        if (!current || !data.recommendations.some((r) => r.id === current)) {
-          const first = data.recommendations[0];
-          if (first) {
-            this.selectedRecommendationId.set(first.id);
-            this.compareQuantity.set(Math.max(1, first.suggestedQuantity || 1));
-          } else {
-            this.selectedRecommendationId.set('');
-          }
+        const agent = data.agents.find((item) => item.key.toLowerCase() === 'procurement')
+          ?? data.agents.find((item) => item.key.toLowerCase().includes('procurement'));
+        this.agent.set(agent ?? null);
+        this.inventory.set(data.inventory);
+        this.lowStock.set(data.lowStock);
+        this.outOfStock.set(data.outOfStock);
+        this.reorderProducts.set(data.reorder);
+        this.purchaseOrders.set(data.orders.items);
+        this.suppliers.set(data.suppliers.items);
+        this.tasks.set(data.tasks);
+        this.executions.set(data.executions);
+        this.approvals.set(data.approvals.filter((item) =>
+          item.agentKey.toLowerCase() === 'procurement' && item.status.toLowerCase() === 'pending'));
+        this.knowledge.set(data.knowledge);
+        this.warning.set(failed.length ? `Some sections could not be loaded: ${failed.join(', ')}.` : null);
+        if (!agent && !failed.includes('agent catalog')) {
+          this.warning.set([this.warning(), 'The Procurement Agent is not present in this tenant\'s catalog.'].filter(Boolean).join(' '));
         }
         this.loading.set(false);
       },
       error: (err: ApiError) => {
-        this.error.set(err.detail || err.title || 'Could not load procurement workspace.');
+        this.error.set(err.detail || err.title || 'Could not load the procurement workspace.');
         this.loading.set(false);
       },
     });
   }
 
-  selectRecommendation(id: string): void {
-    this.selectedRecommendationId.set(id);
-    const row = this.recommendations().find((r) => r.id === id);
-    if (row) {
-      this.compareQuantity.set(Math.max(1, row.suggestedQuantity || 1));
-    }
-    this.supplierOptions.set([]);
-    this.selectedSupplierId.set('');
+  get isActive(): boolean { return this.agent()?.status.toLowerCase() === 'active'; }
+
+  count(status: string): number {
+    return this.tasks().filter((task) => task.status.toLowerCase() === status.toLowerCase()).length;
   }
 
-  compareSuppliers(): void {
-    const rec = this.selectedRecommendation();
-    if (!rec || this.comparing()) return;
-    const qty = Math.max(1, this.compareQuantity() || 1);
-    this.comparing.set(true);
-    this.error.set(null);
-    this.api.procurementCompareSuppliers(rec.productId, qty).subscribe({
-      next: (rows) => {
-        this.supplierOptions.set(rows);
-        const preferred = rows.find((r) => r.supplierId && r.supplierId === rec.preferredSupplierId)
-          ?? rows.find((r) => !!r.supplierId);
-        this.selectedSupplierId.set(preferred?.supplierId ?? '');
-        this.comparing.set(false);
-        if (!rows.length) {
-          this.notice.set('No supplier options returned for this product and quantity.');
-        }
-      },
-      error: (err: ApiError) => {
-        this.error.set(err.detail || err.title || 'Supplier comparison failed.');
-        this.comparing.set(false);
-      },
-    });
-  }
-
-  prepareFromRecommendation(): void {
-    const rec = this.selectedRecommendation();
-    if (!rec || this.working()) return;
-
-    const compared = this.supplierOptions().find((s) => s.supplierId === this.selectedSupplierId());
-    const supplierId = compared?.supplierId || rec.preferredSupplierId;
-    const unitPrice = compared?.unitPrice ?? rec.preferredUnitPrice;
-    const quantity = compared?.quantity || Math.max(1, this.compareQuantity() || rec.suggestedQuantity || 1);
-
-    if (!supplierId || unitPrice == null) {
-      this.error.set('Select a catalog supplier from comparison (or use a recommendation with a preferred supplier and price) before preparing.');
-      return;
-    }
-
+  toggleAgent(): void {
+    const current = this.agent();
+    if (!current || this.working()) return;
     this.working.set(true);
-    this.notice.set(null);
     this.error.set(null);
-    this.api.procurementPrepare({
-      productId: rec.productId,
-      supplierId,
-      quantity,
-      unitPrice,
-      paymentTerms: compared?.paymentTerms ?? undefined,
-      reason: rec.reason,
-      idempotencyKey: `ui-prep-${rec.id}-${Date.now()}`,
-      source: 'ui',
-    }).subscribe({
-      next: (prepared) => {
-        this.lastPrepared.set(prepared);
-        this.notice.set(prepared.summary);
+    this.notice.set(null);
+    const request = this.isActive ? this.nalva.deactivate('procurement') : this.nalva.activate('procurement');
+    request.subscribe({
+      next: (updated) => {
+        this.agent.set({ ...current, ...updated });
+        this.notice.set(this.isActive ? 'Procurement Agent activated.' : 'Procurement Agent deactivated.');
         this.working.set(false);
-        this.reload();
       },
       error: (err: ApiError) => {
-        this.error.set(err.detail || err.title || 'Prepare purchase order failed.');
+        this.error.set(this.describeError(err, 'Could not update Procurement Agent status.'));
         this.working.set(false);
       },
     });
   }
 
-  submitPrepared(approved: boolean): void {
-    const prepared = this.lastPrepared();
-    if (!prepared?.recommendationId || this.working()) return;
+  enqueue(): void {
+    const objective = this.objective().trim();
+    if (!objective || !this.isActive || this.working()) return;
     this.working.set(true);
-    this.notice.set(null);
     this.error.set(null);
-    this.api.procurementSubmit(prepared.recommendationId, {
-      approved,
-      approvalFingerprint: prepared.approvalFingerprint,
-      idempotencyKey: `ui-submit-${prepared.recommendationId}-${Date.now()}`,
-    }).subscribe({
-      next: (result) => {
-        this.lastPrepared.set(result);
-        this.notice.set(result.summary);
+    this.notice.set(null);
+    this.nalva.enqueue('procurement', objective, { priority: this.priority() }).subscribe({
+      next: (task) => {
+        this.tasks.update((rows) => [task, ...rows]);
+        this.objective.set('');
+        this.notice.set(`Task ${task.id} queued. Current status: ${task.status}.`);
         this.working.set(false);
-        this.reload();
       },
       error: (err: ApiError) => {
-        this.error.set(err.detail || err.title || 'Submit failed.');
+        this.error.set(this.describeError(err, 'Could not queue the procurement task.'));
         this.working.set(false);
       },
     });
   }
 
-  submitRecommendation(rec: ProcurementRecommendation, approved: boolean): void {
-    if (this.working()) return;
-    this.working.set(true);
-    this.notice.set(null);
+  act(task: NalvaTask, action: 'cancel' | 'pause' | 'resume' | 'retry'): void {
+    if (this.savingTaskId()) return;
+    this.savingTaskId.set(task.id);
     this.error.set(null);
-    this.api.procurementSubmit(rec.id, {
-      approved,
-      approvalFingerprint: rec.approvalFingerprint,
-      idempotencyKey: `ui-submit-${rec.id}-${Date.now()}`,
-    }).subscribe({
-      next: (result) => {
-        this.lastPrepared.set(result);
-        this.notice.set(result.summary);
-        this.working.set(false);
-        this.reload();
+    this.notice.set(null);
+    const request =
+      action === 'cancel' ? this.nalva.cancelTask(task.id) :
+      action === 'pause' ? this.nalva.pauseTask(task.id) :
+      action === 'resume' ? this.nalva.resumeTask(task.id) :
+      this.nalva.retryTask(task.id);
+    request.subscribe({
+      next: (updated) => {
+        this.tasks.update((rows) => rows.map((row) => row.id === updated.id ? updated : row));
+        this.notice.set(`Task ${action} completed. Current status: ${updated.status}.`);
+        this.savingTaskId.set(null);
       },
       error: (err: ApiError) => {
-        this.error.set(err.detail || err.title || 'Submit failed.');
-        this.working.set(false);
+        this.error.set(this.describeError(err, `Could not ${action} this task.`));
+        this.savingTaskId.set(null);
       },
     });
   }
 
-  fillReceiveFromDelivery(row: DeliveryTracking): void {
-    this.receivePurchaseOrderId.set(row.purchaseOrderId);
-    this.receiveQuantity.set(Math.max(0, row.remainingQuantity));
-  }
-
-  receiveGoods(): void {
-    const purchaseOrderId = this.receivePurchaseOrderId().trim();
-    const purchaseItemId = this.receivePurchaseItemId().trim();
-    const receivedQuantity = this.receiveQuantity();
-    if (!purchaseOrderId || !purchaseItemId || receivedQuantity <= 0 || this.working()) {
-      this.error.set('Enter purchase order id, purchase line id, and a received quantity greater than zero.');
-      return;
-    }
-
-    this.working.set(true);
-    this.notice.set(null);
-    this.error.set(null);
-    this.api.procurementReceive({
-      purchaseOrderId,
-      notes: this.receiveNotes().trim() || undefined,
-      lines: [{
-        purchaseItemId,
-        receivedQuantity,
-        damagedQuantity: Math.max(0, this.receiveDamaged()),
-        discrepancyNotes: this.receiveNotes().trim() || undefined,
-      }],
-    }).subscribe({
-      next: (result) => {
-        this.notice.set(result.summary);
-        this.working.set(false);
-        this.reload();
-      },
-      error: (err: ApiError) => {
-        this.error.set(err.detail || err.title || 'Receive verification failed.');
-        this.working.set(false);
-      },
-    });
-  }
-
-  setAutomationToggle(
-    key: keyof Pick<
-      ProcurementAutomationSettings,
-      | 'dailyInventoryMonitoring'
-      | 'lowStockDetection'
-      | 'demandAnalysis'
-      | 'procurementRecommendations'
-      | 'purchaseOrderStatusMonitoring'
-      | 'deliveryFollowUps'
-      | 'inventoryDiscrepancyAlerts'
-    >,
-    value: boolean,
-  ): void {
-    const current = this.automation();
-    if (!current) return;
-    this.automation.set({ ...current, [key]: value });
-  }
-
-  setAutomationNumber(
-    key: 'slowMovingDays' | 'overstockMultiplier' | 'minimumHistoryDays',
-    value: number,
-  ): void {
-    const current = this.automation();
-    if (!current) return;
-    this.automation.set({ ...current, [key]: value });
-  }
-
-  setPreferredCriterion(value: string): void {
-    const current = this.automation();
-    if (!current) return;
-    this.automation.set({ ...current, preferredSupplierCriterion: value });
-  }
-
-  saveAutomation(): void {
-    const settings = this.automation();
-    if (!settings || this.working()) return;
-    this.working.set(true);
-    this.notice.set(null);
-    this.error.set(null);
-    this.api.saveProcurementAutomation({
-      dailyInventoryMonitoring: settings.dailyInventoryMonitoring,
-      lowStockDetection: settings.lowStockDetection,
-      demandAnalysis: settings.demandAnalysis,
-      procurementRecommendations: settings.procurementRecommendations,
-      purchaseOrderStatusMonitoring: settings.purchaseOrderStatusMonitoring,
-      deliveryFollowUps: settings.deliveryFollowUps,
-      inventoryDiscrepancyAlerts: settings.inventoryDiscrepancyAlerts,
-      slowMovingDays: settings.slowMovingDays,
-      overstockMultiplier: settings.overstockMultiplier,
-      minimumHistoryDays: settings.minimumHistoryDays,
-      preferredSupplierCriterion: settings.preferredSupplierCriterion,
-    }).subscribe({
-      next: (saved) => {
-        this.automation.set(saved);
-        this.notice.set('Automation settings saved.');
-        this.working.set(false);
-      },
-      error: (err: ApiError) => {
-        this.error.set(err.detail || err.title || 'Could not save automation settings.');
-        this.working.set(false);
-      },
-    });
-  }
-
-  runMonitor(): void {
-    if (this.working()) return;
-    this.working.set(true);
-    this.notice.set(null);
-    this.error.set(null);
-    this.api.procurementMonitorRun().subscribe({
-      next: () => {
-        this.notice.set('Inventory monitor run completed.');
-        this.working.set(false);
-        this.reload();
-      },
-      error: (err: ApiError) => {
-        this.error.set(err.detail || err.title || 'Monitor run failed.');
-        this.working.set(false);
-      },
-    });
+  private describeError(err: ApiError, fallback: string): string {
+    if (err.status === 403) return 'Your account does not have permission to manage this Procurement Agent.';
+    if (err.status === 404) return 'A requested resource is not available on the running backend. Update/restart the backend and verify its API version.';
+    return err.detail || err.title || fallback;
   }
 }
