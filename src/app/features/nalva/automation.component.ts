@@ -1,83 +1,78 @@
 import { DatePipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { forkJoin, of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 import { NalvaService } from '../../core/services/nalva.service';
 import {
-  NalvaAgentActivity,
   NalvaAgentCard,
   NalvaApproval,
-  NalvaApprovalPolicy,
-  NalvaAutomationDashboard,
-  NalvaAutomationRule,
-  NalvaFailedAutomation,
-  NalvaReliabilitySnapshot,
-  NalvaSchedule,
+  NalvaExecution,
+  NalvaTask,
+  NalvaWorkflow,
   NalvaWorkflowRun,
 } from '../../core/models/nalva.model';
 import { ApiError } from '../../core/models/api-error.model';
 import { ROUTES } from '../../core/constants/route.constants';
 
-type AutomationTab = 'dashboard' | 'schedules' | 'rules' | 'history' | 'failed' | 'approvals' | 'policy' | 'agents';
+type AutomationTab = 'overview' | 'workflows' | 'runs' | 'tasks' | 'approvals' | 'agents';
 
 @Component({
   selector: 'app-nalva-automation',
   standalone: true,
-  imports: [DatePipe, FormsModule, RouterLink],
+  imports: [DatePipe, RouterLink],
   templateUrl: './automation.component.html',
-  styleUrls: ['./nalva.shared.scss'],
+  styleUrls: ['./automation.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class NalvaAutomationComponent implements OnInit {
   private readonly api = inject(NalvaService);
   readonly routes = ROUTES;
 
-  readonly tab = signal<AutomationTab>('dashboard');
-  readonly dashboard = signal<NalvaAutomationDashboard | null>(null);
-  readonly reliability = signal<NalvaReliabilitySnapshot | null>(null);
-  readonly schedules = signal<NalvaSchedule[]>([]);
-  readonly rules = signal<NalvaAutomationRule[]>([]);
-  readonly history = signal<NalvaWorkflowRun[]>([]);
-  readonly failures = signal<NalvaFailedAutomation[]>([]);
-  readonly activity = signal<NalvaAgentActivity[]>([]);
+  readonly tab = signal<AutomationTab>('overview');
+  readonly workflows = signal<NalvaWorkflow[]>([]);
+  readonly runs = signal<NalvaWorkflowRun[]>([]);
+  readonly tasks = signal<NalvaTask[]>([]);
   readonly approvals = signal<NalvaApproval[]>([]);
-  readonly policy = signal<NalvaApprovalPolicy | null>(null);
+  readonly executions = signal<NalvaExecution[]>([]);
   readonly agents = signal<NalvaAgentCard[]>([]);
 
   readonly loading = signal(true);
-  readonly saving = signal(false);
+  readonly refreshing = signal(false);
+  readonly savingId = signal<string | null>(null);
   readonly error = signal<string | null>(null);
+  readonly partialErrors = signal<string[]>([]);
   readonly notice = signal<string | null>(null);
-  readonly actingId = signal<string | null>(null);
 
-  readonly scheduleName = signal('');
-  readonly scheduleDescription = signal('');
-  readonly recurrenceKind = signal('Daily');
-  readonly localTime = signal('09:00');
-  readonly timeZoneId = signal('UTC');
-  readonly daysOfWeek = signal('Mon,Tue,Wed,Thu,Fri');
-  readonly dayOfMonth = signal(1);
-  readonly intervalMinutes = signal(1440);
-  readonly scheduleAgentKey = signal('');
-  readonly scheduleObjective = signal('');
+  readonly activeWorkflows = computed(() => this.workflows().filter(x => x.isActive).length);
+  readonly scheduledWorkflows = computed(() => this.workflows().filter(x => /schedule|interval/i.test(x.triggerKind)).length);
+  readonly eventWorkflows = computed(() => this.workflows().filter(x => /event/i.test(x.triggerKind)).length);
+  readonly runningExecutions = computed(() => this.executions().filter(x => this.isStatus(x.status, 'running')).length);
+  readonly pendingApprovals = computed(() => this.approvals().filter(x => this.isStatus(x.status, 'pending')).length);
+  readonly failedItems = computed(() => [
+    ...this.runs().filter(x => this.isStatus(x.status, 'failed')).map(x => ({
+      id: x.id, title: x.workflowName, kind: 'Workflow run', status: x.status, at: x.startedAt, detail: x.error || x.summary || 'Workflow failed.',
+    })),
+    ...this.tasks().filter(x => ['failed', 'deadletter', 'blocked'].includes(x.status.toLowerCase())).map(x => ({
+      id: x.id, title: x.objective, kind: 'Agent task', status: x.status, at: x.createdAt, detail: x.lastError || 'Task did not complete.',
+    })),
+    ...this.executions().filter(x => this.isStatus(x.status, 'failed')).map(x => ({
+      id: x.id, title: x.agentKey, kind: 'Agent execution', status: x.status, at: x.startedAt, detail: x.error || x.summary || 'Execution failed.',
+    })),
+  ].sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime()).slice(0, 12));
 
-  readonly ruleName = signal('');
-  readonly ruleDescription = signal('');
-  readonly ruleTrigger = signal('Event');
-  readonly ruleEvent = signal('LeadCreated');
-  readonly ruleCondition = signal('');
-  readonly ruleAgentKey = signal('');
-  readonly ruleObjective = signal('');
+  readonly agentActivity = computed(() => this.agents().map(agent => {
+    const executions = this.executions().filter(x => x.agentKey === agent.key);
+    const approvals = this.approvals().filter(x => x.agentKey === agent.key);
+    return {
+      ...agent,
+      recentExecutions: executions.length,
+      failures: executions.filter(x => this.isStatus(x.status, 'failed')).length,
+      pendingApprovals: approvals.filter(x => this.isStatus(x.status, 'pending')).length,
+    };
+  }));
 
   ngOnInit(): void {
-    this.api.myAgents().subscribe({
-      next: (rows) => {
-        this.agents.set(rows);
-        if (!this.scheduleAgentKey() && rows.length) this.scheduleAgentKey.set(rows[0].key);
-        if (!this.ruleAgentKey() && rows.length) this.ruleAgentKey.set(rows[0].key);
-      },
-      error: () => undefined,
-    });
     this.load();
   }
 
@@ -87,190 +82,125 @@ export class NalvaAutomationComponent implements OnInit {
 
   load(): void {
     this.loading.set(true);
+    this.refreshing.set(true);
     this.error.set(null);
-    this.api.automationDashboard().subscribe({
-      next: (row) => {
-        this.dashboard.set(row);
+    this.notice.set(null);
+    const failures: string[] = [];
+
+    const recover = <T>(label: string, fallback: T) => catchError(() => {
+      failures.push(label);
+      return of(fallback);
+    });
+
+    forkJoin({
+      workflows: this.api.workflows().pipe(recover('Workflows', [] as NalvaWorkflow[])),
+      runs: this.api.workflowRuns().pipe(recover('Workflow history', [] as NalvaWorkflowRun[])),
+      tasks: this.api.tasks().pipe(recover('Agent tasks', [] as NalvaTask[])),
+      approvals: this.api.approvals('Pending').pipe(recover('Approvals', [] as NalvaApproval[])),
+      executions: this.api.executions().pipe(recover('Execution history', [] as NalvaExecution[])),
+      agents: this.api.myAgents().pipe(recover('Agents', [] as NalvaAgentCard[])),
+    }).subscribe({
+      next: data => {
+        this.workflows.set(data.workflows);
+        this.runs.set(data.runs);
+        this.tasks.set(data.tasks);
+        this.approvals.set(data.approvals);
+        this.executions.set(data.executions);
+        this.agents.set(data.agents);
+        this.partialErrors.set(failures);
         this.loading.set(false);
+        this.refreshing.set(false);
       },
       error: (err: ApiError) => {
-        this.error.set(err.detail || err.title || 'Automation dashboard could not be loaded.');
+        this.error.set(err.detail || err.title || 'Automation data could not be loaded.');
         this.loading.set(false);
+        this.refreshing.set(false);
       },
-    });
-    this.api.reliability().subscribe({
-      next: (row) => this.reliability.set(row),
-      error: () => undefined,
-    });
-    this.api.automationSchedules().subscribe({
-      next: (rows) => this.schedules.set(rows),
-      error: () => undefined,
-    });
-    this.api.automationRules().subscribe({
-      next: (rows) => this.rules.set(rows),
-      error: () => undefined,
-    });
-    this.api.automationHistory().subscribe({
-      next: (rows) => this.history.set(rows),
-      error: () => undefined,
-    });
-    this.api.automationFailed().subscribe({
-      next: (rows) => this.failures.set(rows),
-      error: () => undefined,
-    });
-    this.api.automationAgentActivity().subscribe({
-      next: (rows) => this.activity.set(rows),
-      error: () => undefined,
-    });
-    this.api.approvals('Pending').subscribe({
-      next: (rows) => this.approvals.set(rows),
-      error: () => undefined,
-    });
-    this.api.approvalPolicy().subscribe({
-      next: (row) => this.policy.set(row),
-      error: () => undefined,
     });
   }
 
-  createSchedule(): void {
-    const name = this.scheduleName().trim();
-    const agentKey = this.scheduleAgentKey().trim();
-    const objective = this.scheduleObjective().trim();
-    if (!name || !agentKey || !objective || this.saving()) return;
-
-    this.saving.set(true);
-    this.error.set(null);
-    this.api.saveSchedule({
-      name,
-      description: this.scheduleDescription().trim(),
-      recurrenceKind: this.recurrenceKind(),
-      intervalMinutes: this.recurrenceKind() === 'Interval' ? this.intervalMinutes() : null,
-      timeZoneId: this.timeZoneId().trim() || 'UTC',
-      localTimeOfDay: this.localTime().trim() || '09:00',
-      daysOfWeek: this.recurrenceKind() === 'Weekly' || this.recurrenceKind() === 'Custom' ? this.daysOfWeek() : null,
-      dayOfMonth: this.recurrenceKind() === 'Monthly' ? this.dayOfMonth() : null,
-      activate: true,
-      steps: [{ key: 'step-1', agentKey, objective, tools: [] }],
-    }).subscribe({
-      next: (created) => {
-        this.schedules.update((rows) => [created, ...rows]);
-        this.scheduleName.set('');
-        this.scheduleObjective.set('');
-        this.notice.set(`Schedule "${created.name}" saved.`);
-        this.saving.set(false);
-        this.tab.set('schedules');
-        this.load();
+  setWorkflowActive(row: NalvaWorkflow, active: boolean): void {
+    if (this.savingId()) return;
+    this.savingId.set(row.id);
+    this.api.setWorkflowActive(row.id, active).subscribe({
+      next: updated => {
+        this.workflows.update(rows => rows.map(item => item.id === updated.id ? updated : item));
+        this.notice.set(`Workflow "${updated.name}" ${active ? 'activated' : 'paused'}.`);
+        this.savingId.set(null);
       },
       error: (err: ApiError) => {
-        this.error.set(err.detail || err.title || 'Schedule was not saved.');
-        this.saving.set(false);
+        this.error.set(err.detail || err.title || 'Workflow status could not be changed.');
+        this.savingId.set(null);
       },
     });
   }
 
-  createRule(): void {
-    const name = this.ruleName().trim();
-    const agentKey = this.ruleAgentKey().trim();
-    const objective = this.ruleObjective().trim();
-    if (!name || !agentKey || !objective || this.saving()) return;
-
-    this.saving.set(true);
-    this.api.saveAutomationRule({
-      name,
-      description: this.ruleDescription().trim(),
-      triggerKind: this.ruleTrigger(),
-      triggerEvent: this.ruleTrigger() === 'Event' ? this.ruleEvent() : null,
-      condition: this.ruleCondition().trim() || null,
-      enable: true,
-      steps: [{ key: 'step-1', agentKey, objective, tools: [] }],
-    }).subscribe({
-      next: (created) => {
-        this.rules.update((rows) => [created, ...rows]);
-        this.ruleName.set('');
-        this.ruleObjective.set('');
-        this.notice.set(`Automation "${created.name}" saved.`);
-        this.saving.set(false);
-        this.tab.set('rules');
-        this.load();
-      },
-      error: (err: ApiError) => {
-        this.error.set(err.detail || err.title || 'Automation rule was not saved.');
-        this.saving.set(false);
-      },
-    });
-  }
-
-  pause(row: NalvaSchedule): void {
-    this.act(row.id, this.api.pauseSchedule(row.id), 'paused');
-  }
-
-  resume(row: NalvaSchedule): void {
-    this.act(row.id, this.api.resumeSchedule(row.id), 'resumed');
-  }
-
-  cancel(row: NalvaSchedule): void {
-    this.act(row.id, this.api.cancelSchedule(row.id), 'cancelled');
-  }
-
-  enableRule(row: NalvaAutomationRule, enabled: boolean): void {
-    if (this.actingId()) return;
-    this.actingId.set(row.id);
-    this.api.setRuleEnabled(row.id, enabled).subscribe({
-      next: (updated) => {
-        this.rules.update((rows) => rows.map((item) => item.id === updated.id ? updated : item));
-        this.notice.set(`Rule "${updated.name}" ${enabled ? 'enabled' : 'disabled'}.`);
-        this.actingId.set(null);
-      },
-      error: (err: ApiError) => {
-        this.error.set(err.detail || err.title || 'Could not update rule.');
-        this.actingId.set(null);
-      },
-    });
-  }
-
-  savePolicy(): void {
-    const current = this.policy();
-    if (!current || this.saving()) return;
-    this.saving.set(true);
-    this.api.saveApprovalPolicy({
-      approvalExpiryDays: current.approvalExpiryDays,
-      notifyPendingApprovals: current.notifyPendingApprovals,
-      autoExpireApprovals: current.autoExpireApprovals,
-      requireApprovalForExternalActions: current.requireApprovalForExternalActions,
-      extraApprovalTools: current.extraApprovalTools,
-    }).subscribe({
-      next: (saved) => {
-        this.policy.set(saved);
-        this.notice.set('Approval policy saved.');
-        this.saving.set(false);
-      },
-      error: (err: ApiError) => {
-        this.error.set(err.detail || err.title || 'Could not save approval policy.');
-        this.saving.set(false);
-      },
-    });
-  }
-
-  patchPolicy<K extends keyof NalvaApprovalPolicy>(key: K, value: NalvaApprovalPolicy[K]): void {
-    const current = this.policy();
-    if (!current) return;
-    this.policy.set({ ...current, [key]: value });
-  }
-
-  private act(id: string, request: ReturnType<NalvaService['pauseSchedule']>, verb: string): void {
-    if (this.actingId()) return;
-    this.actingId.set(id);
+  runWorkflow(row: NalvaWorkflow, dryRun = false): void {
+    if (this.savingId()) return;
+    this.savingId.set(row.id);
+    const request = dryRun ? this.api.testWorkflow(row.id) : this.api.runWorkflow(row.id);
     request.subscribe({
-      next: (updated) => {
-        this.schedules.update((rows) => rows.map((item) => item.id === updated.id ? updated : item));
-        this.notice.set(`Schedule "${updated.name}" ${verb}.`);
-        this.actingId.set(null);
+      next: run => {
+        this.runs.update(rows => [run, ...rows.filter(item => item.id !== run.id)]);
+        this.notice.set(dryRun ? 'Workflow test was accepted.' : 'Workflow run was accepted.');
+        this.savingId.set(null);
         this.load();
       },
       error: (err: ApiError) => {
-        this.error.set(err.detail || err.title || `Could not ${verb} schedule.`);
-        this.actingId.set(null);
+        this.error.set(err.detail || err.title || 'Workflow could not be started.');
+        this.savingId.set(null);
       },
     });
+  }
+
+  taskAction(row: NalvaTask, action: 'pause' | 'resume' | 'retry' | 'cancel'): void {
+    if (this.savingId()) return;
+    this.savingId.set(row.id);
+    const request = action === 'pause' ? this.api.pauseTask(row.id)
+      : action === 'resume' ? this.api.resumeTask(row.id)
+      : action === 'retry' ? this.api.retryTask(row.id)
+      : this.api.cancelTask(row.id);
+    request.subscribe({
+      next: updated => {
+        this.tasks.update(rows => rows.map(item => item.id === updated.id ? updated : item));
+        this.notice.set(`Task "${updated.objective}" updated: ${updated.status}.`);
+        this.savingId.set(null);
+      },
+      error: (err: ApiError) => {
+        this.error.set(err.detail || err.title || `Task could not be ${action}d.`);
+        this.savingId.set(null);
+      },
+    });
+  }
+
+  isStatus(value: string, expected: string): boolean {
+    return value?.toLowerCase() === expected.toLowerCase();
+  }
+
+  statusTone(value: string): string {
+    const status = value?.toLowerCase() || '';
+    if (['completed', 'succeeded', 'active', 'approved'].includes(status)) return 'success';
+    if (['failed', 'deadletter', 'blocked', 'rejected'].includes(status)) return 'danger';
+    if (['running', 'pending', 'queued', 'awaitingapproval'].includes(status)) return 'warning';
+    return 'neutral';
+  }
+
+  completedToday(): number {
+    return this.runs().filter(x => this.isToday(x.completedAt || x.startedAt) && ['completed', 'succeeded'].includes(x.status.toLowerCase())).length
+      + this.executions().filter(x => this.isToday(x.completedAt || x.startedAt) && ['completed', 'succeeded'].includes(x.status.toLowerCase())).length;
+  }
+
+  failedToday(): number {
+    return this.runs().filter(x => this.isToday(x.startedAt) && this.isStatus(x.status, 'failed')).length
+      + this.executions().filter(x => this.isToday(x.startedAt) && this.isStatus(x.status, 'failed')).length;
+  }
+
+  private isToday(value?: string): boolean {
+    if (!value) return false;
+    const date = new Date(value);
+    const now = new Date();
+    return date.getFullYear() === now.getFullYear()
+      && date.getMonth() === now.getMonth()
+      && date.getDate() === now.getDate();
   }
 }

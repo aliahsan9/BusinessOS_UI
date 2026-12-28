@@ -3,13 +3,7 @@ import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { NalvaAutomationComponent } from './automation.component';
 import { NalvaService } from '../../core/services/nalva.service';
-import {
-  NalvaAgentCard,
-  NalvaApprovalPolicy,
-  NalvaAutomationDashboard,
-  NalvaReliabilitySnapshot,
-  NalvaSchedule,
-} from '../../core/models/nalva.model';
+import { NalvaAgentCard, NalvaWorkflow } from '../../core/models/nalva.model';
 
 describe('NalvaAutomationComponent', () => {
   let fixture: ComponentFixture<NalvaAutomationComponent>;
@@ -33,86 +27,41 @@ describe('NalvaAutomationComponent', () => {
     estimatedCostUsd: 0,
   };
 
-  const dashboard: NalvaAutomationDashboard = {
-    activeAutomations: 1,
-    pausedSchedules: 0,
-    scheduledAutomations: 1,
-    eventAutomations: 0,
-    runningExecutions: 0,
-    completedToday: 0,
-    failedToday: 0,
-    pendingApprovals: 2,
-    expiredApprovals: 0,
-    deadLetterTasks: 1,
-    agentActivity: [],
-    upcomingSchedules: [],
-    recentFailures: [],
-  };
-
-  const reliability: NalvaReliabilitySnapshot = {
-    queuedTasks: 0,
-    runningTasks: 0,
-    deadLetterTasks: 1,
-    failedTasks: 0,
-    pendingApprovals: 2,
-    expiredApprovals: 0,
-    pendingEvents: 0,
-    deadLetterEvents: 0,
-    stuckRunningTasks: 0,
-    stuckRunningExecutions: 0,
-    stuckRunningEvents: 0,
-    failedWorkflowRunsToday: 0,
-    generatedAtUtc: new Date().toISOString(),
-  };
-
-  const policy: NalvaApprovalPolicy = {
-    approvalExpiryDays: 7,
-    notifyPendingApprovals: true,
-    autoExpireApprovals: true,
-    requireApprovalForExternalActions: true,
-    extraApprovalTools: [],
-    catalogApprovalTools: [],
-  };
-
-  const schedule: NalvaSchedule = {
-    id: 'sch-1',
-    key: 'daily-pipeline',
-    name: 'Daily pipeline',
-    description: '',
-    recurrenceKind: 'Daily',
-    timeZoneId: 'UTC',
+  const workflow: NalvaWorkflow = {
+    id: 'workflow-1',
+    key: 'daily-check',
+    name: 'Daily check',
+    description: 'Review daily operations',
+    triggerKind: 'Scheduled',
+    intervalMinutes: 1440,
     isActive: true,
-    isPaused: false,
-    isCancelled: false,
-    maxConcurrentRuns: 1,
-    consecutiveFailures: 0,
+    steps: [],
+    version: 1,
   };
 
   beforeEach(async () => {
     api = jasmine.createSpyObj('NalvaService', [
-      'myAgents',
-      'automationDashboard',
-      'reliability',
-      'automationSchedules',
-      'automationRules',
-      'automationHistory',
-      'automationFailed',
-      'automationAgentActivity',
+      'workflows',
+      'workflowRuns',
+      'tasks',
       'approvals',
-      'approvalPolicy',
-      'saveSchedule',
+      'executions',
+      'myAgents',
+      'setWorkflowActive',
+      'runWorkflow',
+      'testWorkflow',
+      'pauseTask',
+      'resumeTask',
+      'retryTask',
+      'cancelTask',
     ]);
 
-    api.myAgents.and.returnValue(of([agent]));
-    api.automationDashboard.and.returnValue(of(dashboard));
-    api.reliability.and.returnValue(of(reliability));
-    api.automationSchedules.and.returnValue(of([]));
-    api.automationRules.and.returnValue(of([]));
-    api.automationHistory.and.returnValue(of([]));
-    api.automationFailed.and.returnValue(of([]));
-    api.automationAgentActivity.and.returnValue(of([]));
+    api.workflows.and.returnValue(of([workflow]));
+    api.workflowRuns.and.returnValue(of([]));
+    api.tasks.and.returnValue(of([]));
     api.approvals.and.returnValue(of([]));
-    api.approvalPolicy.and.returnValue(of(policy));
+    api.executions.and.returnValue(of([]));
+    api.myAgents.and.returnValue(of([agent]));
 
     await TestBed.configureTestingModule({
       imports: [NalvaAutomationComponent],
@@ -127,40 +76,25 @@ describe('NalvaAutomationComponent', () => {
     fixture.detectChanges();
   });
 
-  it('loads the automation dashboard and related panels', () => {
-    expect(api.automationDashboard).toHaveBeenCalled();
-    expect(component.dashboard()?.pendingApprovals).toBe(2);
-    expect(component.loading()).toBeFalse();
+  it('loads automation data from the implemented Nalva endpoints', () => {
+    expect(api.workflows).toHaveBeenCalled();
+    expect(api.workflowRuns).toHaveBeenCalled();
+    expect(api.tasks).toHaveBeenCalled();
+    expect(api.approvals).toHaveBeenCalledWith('Pending');
+    expect(api.executions).toHaveBeenCalled();
+    expect(component.workflows()).toEqual([workflow]);
+    expect(component.activeWorkflows()).toBe(1);
+    expect(component.scheduledWorkflows()).toBe(1);
     expect(component.agents()[0].key).toBe('sales');
-  });
-
-  it('records dashboard load errors', () => {
-    api.automationDashboard.and.returnValue(throwError(() => ({
-      detail: 'Automation offline',
-      title: 'Error',
-    })));
-    component.load();
-    expect(component.error()).toBe('Automation offline');
     expect(component.loading()).toBeFalse();
   });
 
-  it('creates a schedule when required fields are present', () => {
-    api.saveSchedule.and.returnValue(of(schedule));
-    component.scheduleName.set('Daily pipeline');
-    component.scheduleAgentKey.set('sales');
-    component.scheduleObjective.set('Check pipeline');
-    component.createSchedule();
+  it('keeps the page usable when one supported endpoint fails', () => {
+    api.workflowRuns.and.returnValue(throwError(() => ({ status: 500 })));
+    component.load();
 
-    expect(api.saveSchedule).toHaveBeenCalled();
-    expect(component.notice()).toContain('Daily pipeline');
-    expect(component.saving()).toBeFalse();
-  });
-
-  it('does not create a schedule when the name is blank', () => {
-    component.scheduleName.set('   ');
-    component.scheduleAgentKey.set('sales');
-    component.scheduleObjective.set('Check pipeline');
-    component.createSchedule();
-    expect(api.saveSchedule).not.toHaveBeenCalled();
+    expect(component.workflows()).toEqual([workflow]);
+    expect(component.partialErrors()).toContain('Workflow history');
+    expect(component.loading()).toBeFalse();
   });
 });
