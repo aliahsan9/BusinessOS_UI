@@ -1,6 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { NalvaService } from '../../core/services/nalva.service';
 import { NalvaAgentCard, NalvaTask } from '../../core/models/nalva.model';
 import { ApiError } from '../../core/models/api-error.model';
@@ -8,7 +9,7 @@ import { ApiError } from '../../core/models/api-error.model';
 @Component({
   selector: 'app-nalva-tasks',
   standalone: true,
-  imports: [DatePipe, FormsModule],
+  imports: [DatePipe, FormsModule, RouterLink],
   templateUrl: './tasks.component.html',
   styleUrls: ['./tasks.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
