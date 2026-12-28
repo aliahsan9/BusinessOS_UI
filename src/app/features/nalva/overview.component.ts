@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { forkJoin, of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 import { NalvaService } from '../../core/services/nalva.service';
 import { NalvaOverview, NalvaTask, NalvaApproval, NalvaWorkforceRecommendation } from '../../core/models/nalva.model';
 import { ApiError } from '../../core/models/api-error.model';
@@ -25,6 +26,7 @@ export class NalvaOverviewComponent implements OnInit {
   readonly loading = signal(true);
   readonly applying = signal(false);
   readonly error = signal<string | null>(null);
+  readonly recommendationUnavailable = signal(false);
   readonly packMessage = signal<string | null>(null);
 
   ngOnInit(): void {
@@ -34,10 +36,16 @@ export class NalvaOverviewComponent implements OnInit {
   load(): void {
     this.loading.set(true);
     this.error.set(null);
+    this.recommendationUnavailable.set(false);
 
     forkJoin({
       overview: this.api.overview(),
-      recommendation: this.api.workforceRecommendation(),
+      recommendation: this.api.workforceRecommendation().pipe(
+        catchError(() => {
+          this.recommendationUnavailable.set(true);
+          return of(null);
+        }),
+      ),
       tasks: this.api.tasks(undefined, 'Queued'),
       approvals: this.api.approvals('Pending'),
     }).subscribe({
@@ -49,7 +57,7 @@ export class NalvaOverviewComponent implements OnInit {
         this.loading.set(false);
       },
       error: (err: ApiError) => {
-        this.error.set(err.detail || err.title || 'Navla overview could not be loaded. Check your API connection and permissions.');
+        this.error.set(err.detail || err.title || 'Nalva overview could not be loaded. Check your API connection and permissions.');
         this.loading.set(false);
       },
     });
