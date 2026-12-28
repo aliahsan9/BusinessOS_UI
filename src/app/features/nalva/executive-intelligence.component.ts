@@ -1,69 +1,50 @@
-import { DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { DecimalPipe, DatePipe } from '@angular/common';
+import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AppChartComponent } from '../../shared/components/app-chart/app-chart.component';
-import { ChartDataResponse } from '../../core/models/dashboard.model';
-import { ApiError } from '../../core/models/api-error.model';
+import { forkJoin, of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
+import { DashboardService } from '../../core/services/dashboard.service';
+import { AnalyticsService } from '../../core/services/analytics.service';
 import {
-  BiRecommendation,
-  DecisionBrief,
-  ExecutiveDashboard,
-} from '../../core/models/executive-intelligence.model';
-import { NalvaService } from '../../core/services/nalva.service';
+  AnalyticsOverviewResponse,
+  AnalyticsRecentActivityResponse,
+  AnalyticsTopCustomersResponse,
+} from '../../core/models/analytics.model';
+import {
+  ChartDataResponse,
+  CustomerAnalyticsDashboardResponse,
+  DashboardOverviewResponse,
+  InventoryAnalyticsDashboardResponse,
+  ProductAnalyticsResponse,
+  SalesAnalyticsResponse,
+} from '../../core/models/dashboard.model';
+import { AppChartComponent } from '../../shared/components/app-chart/app-chart.component';
 
 @Component({
   selector: 'app-nalva-executive-intelligence',
   standalone: true,
-  imports: [DecimalPipe, FormsModule, AppChartComponent],
+  imports: [DecimalPipe, DatePipe, FormsModule, AppChartComponent],
   templateUrl: './executive-intelligence.component.html',
   styleUrls: ['./nalva.shared.scss', './executive-intelligence.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class NalvaExecutiveIntelligenceComponent implements OnInit {
-  private readonly api = inject(NalvaService);
+  private readonly dashboardApi = inject(DashboardService);
+  private readonly analyticsApi = inject(AnalyticsService);
 
-  readonly dashboard = signal<ExecutiveDashboard | null>(null);
-  readonly brief = signal<DecisionBrief | null>(null);
   readonly loading = signal(true);
-  readonly asking = signal(false);
-  readonly working = signal(false);
-  readonly error = signal<string | null>(null);
-  readonly notice = signal<string | null>(null);
   readonly period = signal('month');
-  readonly question = signal('How is my business performing?');
-
-  readonly revenueChart = computed<ChartDataResponse | null>(() => {
-    const d = this.dashboard();
-    if (!d) return null;
-    const history = d.revenueForecast.history.slice(-8);
-    const forecastPts = d.revenueForecast.available ? d.revenueForecast.horizon : [];
-    const labels = [
-      ...history.map((h) => new Date(h.periodStart).toLocaleDateString(undefined, { month: 'short', year: '2-digit' })),
-      ...forecastPts.map((h) => `Est ${new Date(h.periodStart).toLocaleDateString(undefined, { month: 'short' })}`),
-    ];
-    const actualData = [...history.map((h) => h.actualValue), ...forecastPts.map(() => Number.NaN)];
-    const predictedData = [
-      ...history.slice(0, -1).map(() => Number.NaN),
-      ...(history.length ? [history[history.length - 1].actualValue] : []),
-      ...forecastPts.map((h) => h.predictedValue),
-    ];
-    while (predictedData.length < labels.length) predictedData.unshift(Number.NaN);
-    return {
-      chartType: 'line',
-      title: 'Historical vs predicted revenue',
-      labels,
-      datasets: [
-        { label: 'Actual revenue', data: actualData, chartStyle: 'line' },
-        { label: 'Predicted (estimate)', data: predictedData.slice(-labels.length), chartStyle: 'line' },
-      ],
-      dateRange: {
-        startDate: d.periodComparison.currentStart,
-        endDate: d.periodComparison.currentEnd,
-        period: d.health.period,
-      },
-      currency: d.health.currency,
-    };
-  });
+  readonly overview = signal<DashboardOverviewResponse | null>(null);
+  readonly sales = signal<SalesAnalyticsResponse | null>(null);
+  readonly customers = signal<CustomerAnalyticsDashboardResponse | null>(null);
+  readonly products = signal<ProductAnalyticsResponse | null>(null);
+  readonly inventory = signal<InventoryAnalyticsDashboardResponse | null>(null);
+  readonly analytics = signal<AnalyticsOverviewResponse | null>(null);
+  readonly revenueChart = signal<ChartDataResponse | null>(null);
+  readonly topCustomers = signal<AnalyticsTopCustomersResponse | null>(null);
+  readonly recentActivity = signal<AnalyticsRecentActivityResponse | null>(null);
+  readonly unavailableSections = signal<string[]>([]);
+  readonly error = signal<string | null>(null);
 
   ngOnInit(): void {
     this.reload();
@@ -72,67 +53,50 @@ export class NalvaExecutiveIntelligenceComponent implements OnInit {
   reload(): void {
     this.loading.set(true);
     this.error.set(null);
-    this.api.executiveDashboard({ period: this.period() }).subscribe({
-      next: (data) => {
-        this.dashboard.set(data);
-        this.loading.set(false);
-      },
-      error: (err: unknown) => {
-        this.error.set(this.messageOf(err));
-        this.loading.set(false);
-      },
+    const params = { period: this.period() };
+
+    forkJoin({
+      overview: this.dashboardApi.getOverview(params).pipe(catchError(() => of(null))),
+      sales: this.dashboardApi.getSales(params).pipe(catchError(() => of(null))),
+      customers: this.dashboardApi.getCustomers(params).pipe(catchError(() => of(null))),
+      products: this.dashboardApi.getProducts(params).pipe(catchError(() => of(null))),
+      inventory: this.dashboardApi.getInventory(params).pipe(catchError(() => of(null))),
+      analytics: this.analyticsApi.getOverview(params).pipe(catchError(() => of(null))),
+      revenueChart: this.analyticsApi.getRevenueChart(params).pipe(catchError(() => of(null))),
+      topCustomers: this.analyticsApi.getTopCustomers({ ...params, top: 5 }).pipe(catchError(() => of(null))),
+      recentActivity: this.analyticsApi.getRecentActivity({ ...params, limit: 8 }).pipe(catchError(() => of(null))),
+    }).subscribe((result) => {
+      this.overview.set(result.overview);
+      this.sales.set(result.sales);
+      this.customers.set(result.customers);
+      this.products.set(result.products);
+      this.inventory.set(result.inventory);
+      this.analytics.set(result.analytics);
+      this.revenueChart.set(result.revenueChart);
+      this.topCustomers.set(result.topCustomers);
+      this.recentActivity.set(result.recentActivity);
+
+      const unavailable = [
+        ['business overview', result.overview],
+        ['sales', result.sales],
+        ['customers', result.customers],
+        ['products', result.products],
+        ['inventory', result.inventory],
+        ['financial analytics', result.analytics],
+        ['revenue chart', result.revenueChart],
+        ['top customers', result.topCustomers],
+        ['recent activity', result.recentActivity],
+      ].filter(([, value]) => value === null).map(([name]) => String(name));
+      this.unavailableSections.set(unavailable);
+      if (unavailable.length === 9) {
+        this.error.set('No executive data could be loaded. Check your session and report permissions, then try again.');
+      }
+      this.loading.set(false);
     });
   }
 
-  ask(): void {
-    this.asking.set(true);
-    this.error.set(null);
-    this.api.executiveAsk(this.question()).subscribe({
-      next: (brief) => {
-        this.brief.set(brief);
-        this.asking.set(false);
-      },
-      error: (err: unknown) => {
-        this.error.set(this.messageOf(err));
-        this.asking.set(false);
-      },
-    });
-  }
-
-  askPreset(q: string): void {
-    this.question.set(q);
-    this.ask();
-  }
-
-  createTask(rec: BiRecommendation): void {
-    if (!rec.suggestedObjective && !rec.title) return;
-    this.working.set(true);
-    this.notice.set(null);
-    this.api
-      .createIntelligenceTask({
-        agentKey: rec.suggestedAgentKey ?? 'analyst',
-        objective: rec.suggestedObjective ?? rec.title,
-        recommendationId: rec.id,
-        requiresApproval: rec.requiresHumanApproval,
-      })
-      .subscribe({
-        next: (result) => {
-          this.notice.set(result.message);
-          this.working.set(false);
-        },
-        error: (err: unknown) => {
-          this.error.set(this.messageOf(err));
-          this.working.set(false);
-        },
-      });
-  }
-
-  private messageOf(err: unknown): string {
-    if (err && typeof err === 'object') {
-      const api = err as ApiError;
-      if (api.detail || api.title) return api.detail || api.title;
-      if ('message' in err) return String((err as { message: string }).message);
-    }
-    return 'Unable to load executive intelligence.';
+  formatCurrency(value: number | null | undefined): string {
+    if (value == null || !Number.isFinite(value)) return '—';
+    return new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(value);
   }
 }
