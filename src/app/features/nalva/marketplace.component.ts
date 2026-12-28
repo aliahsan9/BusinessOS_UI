@@ -39,10 +39,9 @@ export class NalvaMarketplaceComponent implements OnInit {
 
   visible(): NalvaAgentCard[] {
     const selected = this.category();
-    const rows = this.mine()
-      ? this.agents().filter((agent) => agent.status === 'Active')
-      : this.agents();
-    return rows.filter((agent) => selected === 'All' || agent.category === selected);
+    // My agents is also the company's activation workspace: include inactive
+    // catalog entries so an owner can activate agents from this page.
+    return this.agents().filter((agent) => selected === 'All' || agent.category === selected);
   }
 
   toggleActivation(agent: NalvaAgentCard): void {
@@ -138,7 +137,9 @@ export class NalvaMarketplaceComponent implements OnInit {
   load(): void {
     this.loading.set(true);
     this.error.set(null);
-    const request = this.mine() ? this.api.myAgents() : this.api.marketplace();
+    // Load the complete catalog in both views. The "My agents" view needs
+    // inactive entries too, otherwise there is nothing to activate for a new tenant.
+    const request = this.api.marketplace();
     request.subscribe({
       next: (rows) => {
         this.agents.set(rows);
