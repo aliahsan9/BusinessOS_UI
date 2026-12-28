@@ -3,148 +3,145 @@
     <div>
       <p class="eyebrow">AI Workforce</p>
       <h1>Sales Agent</h1>
-      <p class="lede">Research authorized prospects, qualify CRM leads, prepare outreach, and track results from persisted records.</p>
+      <p class="lede">Assign sales research and qualification work, monitor task execution, and review actions that need approval.</p>
     </div>
     <div class="hero-actions">
-      <button class="btn" type="button" [disabled]="working() || loading()" (click)="reload()">Refresh</button>
-      @if (center()?.isPaused) {
-        <button class="btn primary" type="button" [disabled]="working()" (click)="resume()">Resume</button>
-      } @else {
-        <button class="btn" type="button" [disabled]="working()" (click)="pause()">Pause</button>
+      <button class="btn" type="button" [disabled]="working() || loading()" (click)="load()">Refresh</button>
+      @if (agent()) {
+        <button class="btn" [class.primary]="!isActive" type="button" [disabled]="working()" (click)="toggleAgent()">
+          {{ isActive ? 'Deactivate agent' : 'Activate agent' }}
+        </button>
       }
     </div>
   </header>
 
   @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+  @if (warning()) { <p class="warning" role="status">{{ warning() }}</p> }
   @if (notice()) { <p class="notice" role="status">{{ notice() }}</p> }
 
-  @if (center(); as cc) {
-    <div class="nalva-grid">
-      <div class="nalva-stat"><span>Agent status</span><strong>{{ cc.agentStatus }}</strong></div>
-      <div class="nalva-stat"><span>Leads discovered</span><strong>{{ cc.leadsDiscovered }}</strong></div>
-      <div class="nalva-stat"><span>Qualified leads</span><strong>{{ cc.qualifiedLeads }}</strong></div>
-      <div class="nalva-stat"><span>Pending outreach</span><strong>{{ cc.pendingOutreachApprovals }}</strong></div>
-      <div class="nalva-stat"><span>Emails sent</span><strong>{{ cc.emailsSent }}</strong></div>
-      <div class="nalva-stat"><span>Responses</span><strong>{{ cc.responsesReceived }}</strong></div>
-      <div class="nalva-stat"><span>Follow-ups</span><strong>{{ cc.meetingsScheduled }}</strong></div>
-      <div class="nalva-stat"><span>Failed tasks</span><strong>{{ cc.failedTasks }}</strong></div>
-      <div class="nalva-stat"><span>Est. cost</span><strong>{{ cc.estimatedCostUsd | number:'1.2-4' }}</strong></div>
+  @if (loading()) {
+    <p class="muted">Loading tenant Sales Agent data…</p>
+  } @else if (agent(); as current) {
+    <div class="agent-summary">
+      <div><span class="muted">Agent status</span><strong>{{ current.status }}</strong></div>
+      <div><span class="muted">Health</span><strong>{{ current.health }}</strong></div>
+      <div><span class="muted">Executions</span><strong>{{ current.executions }}</strong></div>
+      <div><span class="muted">Estimated cost</span><strong>{{ current.estimatedCostUsd | number:'1.2-4' }} USD</strong></div>
     </div>
 
-    <div class="nalva-panel">
-      <h3>Current objective</h3>
-      <p>{{ cc.currentObjective || 'No active objective.' }}</p>
-      <p class="muted">{{ cc.currentExecutionSummary || 'No recent execution summary.' }}</p>
-    </div>
-
-    <div class="nalva-panel">
-      <h3>Research &amp; email status</h3>
-      <p><strong>{{ cc.researchProvider.displayName }}</strong> · {{ cc.researchProvider.isAvailable ? 'Available' : 'Unavailable' }}</p>
-      <p class="muted">{{ cc.researchProvider.message }}</p>
-      @if (cc.researchProvider.isFixture) {
-        <p class="muted">Fixture results are deterministic sandbox data — not a live third-party integration.</p>
-      }
-      <p class="muted">{{ cc.emailIntegrationMessage }}</p>
-    </div>
-
-    <div class="assign-grid">
-      <div class="nalva-panel">
-        <h3>Assign objective</h3>
+    <section class="workspace-grid">
+      <div class="nalva-panel assign-panel">
+        <div class="panel-heading">
+          <div><p class="eyebrow">Work assignment</p><h2>Give the Sales Agent a task</h2></div>
+          <span class="status-pill" [class.active]="isActive">{{ isActive ? 'Ready for tasks' : 'Activation required' }}</span>
+        </div>
         <label for="sales-objective">Objective</label>
-        <textarea id="sales-objective" rows="4" [ngModel]="objective()" (ngModelChange)="objective.set($event)"></textarea>
-        <label for="sales-target">Target prospect count</label>
-        <input id="sales-target" type="number" min="1" max="500" [ngModel]="targetCount()" (ngModelChange)="targetCount.set(+$event)" />
-        <button class="btn primary" type="button" [disabled]="working()" (click)="assignObjective()">Assign to Sales Agent</button>
+        <textarea id="sales-objective" rows="4" [ngModel]="objective()" (ngModelChange)="objective.set($event)"
+          placeholder="Describe the research or sales operation you want the agent to perform."></textarea>
+        <div class="form-footer">
+          <div>
+            <label for="sales-priority">Priority</label>
+            <select id="sales-priority" [ngModel]="priority()" (ngModelChange)="priority.set(+$event)">
+              <option [ngValue]="1">High</option><option [ngValue]="2">Normal</option><option [ngValue]="3">Low</option>
+            </select>
+          </div>
+          <button class="btn primary" type="button" [disabled]="working() || !isActive || !objective().trim()" (click)="enqueue()">
+            {{ working() ? 'Working…' : 'Queue sales task' }}
+          </button>
+        </div>
+        @if (!isActive) { <p class="muted">Activate the agent before assigning work.</p> }
       </div>
 
-      <div class="nalva-panel">
-        <h3>Configuration</h3>
-        <label class="check">
-          <input type="checkbox" [ngModel]="allowFixture()" (ngModelChange)="allowFixture.set($event)" />
-          Enable deterministic fixture research (sandbox)
-        </label>
-        <label for="daily-limit">Daily research limit</label>
-        <input id="daily-limit" type="number" min="1" max="200" [ngModel]="dailyLimit()" (ngModelChange)="dailyLimit.set(+$event)" />
-        <button class="btn" type="button" [disabled]="working()" (click)="saveSettings()">Save settings</button>
-        <p class="muted">Connect Gmail under Integrations for live approved sends. Configure an HTTP research API key for live prospect research.</p>
+      <div class="nalva-panel capability-panel">
+        <p class="eyebrow">Agent profile</p><h2>{{ current.name }}</h2><p>{{ current.description }}</p>
+        <p class="muted">{{ current.role }} · {{ current.category }}</p>
+        <div class="capability-list">
+          @for (responsibility of current.responsibilities; track responsibility) { <span>{{ responsibility }}</span> }
+        </div>
       </div>
-    </div>
+    </section>
 
-    <div class="split">
+    <section class="metrics-grid">
+      <div class="nalva-stat"><span>Total tasks</span><strong>{{ tasks().length }}</strong></div>
+      <div class="nalva-stat"><span>Queued</span><strong>{{ count('queued') }}</strong></div>
+      <div class="nalva-stat"><span>Running</span><strong>{{ count('running') }}</strong></div>
+      <div class="nalva-stat"><span>Failed</span><strong>{{ count('failed') }}</strong></div>
+      <div class="nalva-stat"><span>Pending approvals</span><strong>{{ approvals().length }}</strong></div>
+    </section>
+
+    <section class="nalva-panel">
+      <div class="panel-heading"><div><p class="eyebrow">Execution pipeline</p><h2>Sales task queue</h2></div>
+        <button class="btn" type="button" [disabled]="loading()" (click)="load()">Reload data</button>
+      </div>
+      @if (tasks().length === 0) {
+        <p class="empty-state">No sales tasks have been recorded for this tenant yet. Assign an objective above to create the first task.</p>
+      } @else {
+        <div class="task-list">
+          @for (task of tasks(); track task.id) {
+            <article class="task-row">
+              <div class="task-main"><strong>{{ task.objective }}</strong>
+                <p class="muted">Created {{ task.createdAt | date:'medium' }} · Priority {{ task.priority }} · Attempt {{ task.attempt }}</p>
+                @if (task.lastError) { <p class="error">{{ task.lastError }}</p> }
+              </div>
+              <div class="task-actions">
+                <span class="status-pill">{{ task.status }}</span>
+                @if (task.status.toLowerCase() === 'queued') {
+                  <button class="btn small" type="button" [disabled]="savingTaskId() === task.id" (click)="act(task, 'pause')">Pause</button>
+                  <button class="btn small" type="button" [disabled]="savingTaskId() === task.id" (click)="act(task, 'cancel')">Cancel</button>
+                } @else if (task.status.toLowerCase() === 'paused') {
+                  <button class="btn small" type="button" [disabled]="savingTaskId() === task.id" (click)="act(task, 'resume')">Resume</button>
+                } @else if (task.status.toLowerCase() === 'failed') {
+                  <button class="btn small" type="button" [disabled]="savingTaskId() === task.id" (click)="act(task, 'retry')">Retry</button>
+                }
+              </div>
+            </article>
+          }
+        </div>
+      }
+    </section>
+
+    <section class="detail-grid">
       <div class="nalva-panel">
-        <h3>Recent research</h3>
-        @if (cc.recentProspects.length === 0) {
-          <p class="muted">No researched prospects yet.</p>
-        } @else {
-          <ul class="plain-list">
-            @for (p of cc.recentProspects; track p.id) {
-              <li>
-                <strong>{{ p.companyName }}</strong>
-                <span class="muted">{{ p.country || '—' }} · {{ p.industry || '—' }} · score {{ p.leadScore ?? '—' }}{{ p.scoreIsEstimate ? ' (estimate)' : '' }}</span>
-                <span class="pill">{{ p.providerKey }}</span>
-                @if (p.isQualified) { <span class="pill">Qualified</span> }
-                <p class="muted">{{ p.sourceAttribution }}</p>
-              </li>
-            }
-          </ul>
+        <p class="eyebrow">Human oversight</p><h2>Pending approvals</h2>
+        @if (approvals().length === 0) { <p class="empty-state">No pending approval records for the Sales Agent.</p> }
+        @else {
+          @for (approval of approvals(); track approval.id) {
+            <article class="detail-row"><strong>{{ approval.action || approval.toolName }}</strong>
+              <p class="muted">{{ approval.relatedEntitySummary || approval.taskObjective || approval.riskSummary || 'Approval requested' }}</p>
+              <p class="muted">Requested {{ approval.requestedAt | date:'medium' }} · Risk: {{ approval.risk }}</p>
+            </article>
+          }
+          <p class="muted">Review and decide these actions in the Approvals workspace. External actions remain subject to approval.</p>
         }
       </div>
-
       <div class="nalva-panel">
-        <h3>Outreach drafts</h3>
-        @if (cc.pendingApprovals.length === 0) {
-          <p class="muted">No pending outreach drafts.</p>
-        } @else {
-          <ul class="plain-list">
-            @for (m of cc.pendingApprovals; track m.id) {
-              <li>
-                <strong>{{ m.subject }}</strong>
-                <span class="muted">{{ m.toEmail }} · {{ m.status }}</span>
-                <p>{{ m.fitExplanation }}</p>
-              </li>
-            }
-          </ul>
-        }
-        <p class="muted">Approve sends from Navla Approvals. External mail never leaves without approval.</p>
-      </div>
-    </div>
-
-    <div class="split">
-      <div class="nalva-panel">
-        <h3>Objectives</h3>
-        @for (o of cc.objectives; track o.id) {
-          <article class="obj">
-            <strong>{{ o.objectiveText }}</strong>
-            <span class="pill">{{ o.status }}</span>
-            <p class="muted">Discovered {{ o.discoveredCount }} · Qualified {{ o.qualifiedCount }} · Sent {{ o.outreachSentCount }} · Responses {{ o.responseCount }}</p>
-            @if (o.delegatedByAgentKey) {
-              <p class="muted">Delegated by {{ o.delegatedByAgentKey }}</p>
-            }
-          </article>
+        <p class="eyebrow">Recent activity</p><h2>Execution history</h2>
+        @if (executions().length === 0) { <p class="empty-state">No Sales Agent executions have been recorded yet.</p> }
+        @else {
+          @for (execution of executions().slice(0, 8); track execution.id) {
+            <article class="detail-row">
+              <div class="row-between"><strong>{{ execution.status }}</strong><span class="muted">{{ execution.startedAt | date:'short' }}</span></div>
+              <p>{{ execution.summary || execution.error || 'Execution record' }}</p>
+              <p class="muted">{{ execution.toolCallCount }} tool calls · {{ execution.estimatedCostUsd | number:'1.2-4' }} USD estimated</p>
+            </article>
+          }
         }
       </div>
+    </section>
 
-      <div class="nalva-panel">
-        <h3>Execution history</h3>
-        @for (e of cc.executionHistory; track e.id) {
-          <article class="obj">
-            <strong>{{ e.status }}</strong>
-            <span class="muted">{{ e.startedAt | date:'short' }}</span>
-            <p>{{ e.summary || e.objective }}</p>
-            @if (e.error) { <p class="error">{{ e.error }}</p> }
-          </article>
-        }
-      </div>
-    </div>
-  } @else if (loading()) {
-    <p class="muted">Loading Sales Agent command center…</p>
-  }
+    <section class="nalva-panel">
+      <p class="eyebrow">Grounding context</p><h2>Sales Agent knowledge</h2>
+      @if (knowledge().length === 0) {
+        <p class="empty-state">No knowledge records are assigned to this agent. Add relevant company, product, and ideal-customer context in the Knowledge workspace.</p>
+      } @else {
+        <div class="knowledge-grid">
+          @for (item of knowledge(); track item.id) {
+            <article class="knowledge-card"><strong>{{ item.title }}</strong><p>{{ item.excerpt }}</p><span class="muted">{{ item.createdAt | date:'mediumDate' }}</span></article>
+          }
+        </div>
+      }
+    </section>
 
-  @if (report(); as r) {
-    <div class="nalva-panel">
-      <h3>{{ r.title }}</h3>
-      <p>{{ r.summary }}</p>
-      <p class="muted">Researched {{ r.prospectsResearched }} · Qualified {{ r.qualifiedLeads }} · Sent {{ r.emailsSent }} · Responses {{ r.responses }} · Follow-ups {{ r.followUpsScheduled }}</p>
-    </div>
+    <p class="footnote">This workspace uses the tenant-scoped agent catalog, task queue, executions, approvals, and knowledge APIs. Dedicated CRM lead pipelines, prospect records, email campaign management, and sales analytics are not exposed by the current backend API, so they are not represented as live features here.</p>
   }
 </section>
