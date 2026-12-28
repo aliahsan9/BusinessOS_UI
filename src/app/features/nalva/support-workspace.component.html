@@ -1,156 +1,134 @@
 <section class="support-workspace">
   <header class="support-hero">
-    <div>
-      <p class="eyebrow">AI Workforce</p>
+    <div class="hero-copy">
+      <p class="eyebrow">NALVA / CUSTOMER OPERATIONS</p>
       <h1>Customer Support Agent</h1>
-      <p class="lede">Live tickets, authorized replies, escalations, and channel status from persisted records.</p>
+      <p class="lede">Assign customer-support work to Nalva, review its execution, and keep human approval in control.</p>
+      <div class="agent-state">
+        <span class="status" [attr.data-tone]="isActive() ? 'success' : 'neutral'">{{ agent()?.status || 'Agent unavailable' }}</span>
+        @if (agent()?.health) { <span class="muted">Health: {{ agent()?.health }}</span> }
+        @if (!isActive() && agent()) {
+          <button class="btn primary" type="button" [disabled]="working()" (click)="activateAgent()">Activate support agent</button>
+        }
+      </div>
     </div>
-    <div class="sandbox">
-      <label for="sandbox-body">Sandbox inbound</label>
-      <textarea id="sandbox-body" rows="3" [ngModel]="sandboxBody()" (ngModelChange)="sandboxBody.set($event)"></textarea>
-      <button class="btn primary" type="button" [disabled]="working()" (click)="sendSandbox()">Process message</button>
+    <div class="queue-form">
+      <div>
+        <p class="eyebrow">NEW AGENT TASK</p>
+        <h2>Assign support work</h2>
+        <p class="muted">Describe the customer issue or support outcome. Nalva will process it as a tracked task.</p>
+      </div>
+      <label for="support-objective">Task objective</label>
+      <textarea id="support-objective" rows="4" [ngModel]="objective()" (ngModelChange)="objective.set($event)" placeholder="Example: Review the customer's return request, check the relevant order and policy, and prepare a response draft."></textarea>
+      <div class="form-footer">
+        <label for="support-priority">Priority</label>
+        <select id="support-priority" [ngModel]="priority()" (ngModelChange)="priority.set(+$event)">
+          <option [ngValue]="1">Urgent</option>
+          <option [ngValue]="2">High</option>
+          <option [ngValue]="3">Normal</option>
+          <option [ngValue]="4">Low</option>
+        </select>
+        <button class="btn primary" type="button" [disabled]="working() || !isActive() || !objective().trim()" (click)="enqueueTask()">Add to queue</button>
+      </div>
+      @if (!agent()) { <p class="inline-hint">The Support agent was not returned by the current tenant's agent catalog.</p> }
+      @else if (!isActive()) { <p class="inline-hint">Activate the agent before assigning work.</p> }
     </div>
   </header>
 
-  @if (error()) {
-    <p class="error">{{ error() }}</p>
-  }
-  @if (notice()) {
-    <p class="notice">{{ notice() }}</p>
+  @if (notice()) { <p class="notice" role="status">{{ notice() }}</p> }
+  @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+  @if (partialErrors().length) {
+    <p class="notice warning" role="status">Some data could not be loaded: {{ partialErrors().join(', ') }}. Available sections remain visible.</p>
   }
 
-  @if (overview(); as stats) {
-    <div class="nalva-grid">
-      <div class="nalva-stat"><span>Total tickets</span><strong>{{ stats.totalTickets }}</strong></div>
-      <div class="nalva-stat"><span>Open</span><strong>{{ stats.openTickets }}</strong></div>
-      <div class="nalva-stat"><span>Waiting</span><strong>{{ stats.pendingTickets }}</strong></div>
-      <div class="nalva-stat"><span>Escalated</span><strong>{{ stats.escalatedTickets }}</strong></div>
-      <div class="nalva-stat"><span>Resolved</span><strong>{{ stats.resolvedTickets }}</strong></div>
-      <div class="nalva-stat"><span>Avg resolution (h)</span><strong>{{ stats.averageResolutionHours ?? '—' }}</strong></div>
-      <div class="nalva-stat"><span>Active conversations</span><strong>{{ stats.activeConversations }}</strong></div>
-      <div class="nalva-stat"><span>Pending approvals</span><strong>{{ stats.pendingApprovals }}</strong></div>
-      <div class="nalva-stat"><span>Resolution rate</span><strong>{{ stats.resolutionRate == null ? '—' : (stats.resolutionRate * 100 | number:'1.0-1') + '%' }}</strong></div>
-      <div class="nalva-stat"><span>AI cost (est.)</span><strong>{{ stats.estimatedAiCostUsd | number:'1.2-4' }}</strong></div>
-    </div>
+  @if (loading()) {
+    <section class="empty-state"><span class="loader"></span><strong>Loading support operations</strong><p>Reading the tenant's Support agent, tasks, approvals and execution records.</p></section>
+  } @else {
+    <section class="metric-grid">
+      <article class="metric"><span>Open tasks</span><strong>{{ openTasks().length }}</strong><small>Current support queue</small></article>
+      <article class="metric"><span>Completed tasks</span><strong>{{ completedTasks().length }}</strong><small>Returned task records</small></article>
+      <article class="metric"><span>Failed tasks</span><strong>{{ failedTasks().length }}</strong><small>Require review</small></article>
+      <article class="metric"><span>Pending approvals</span><strong>{{ pendingApprovals().length }}</strong><small>Human review required</small></article>
+      <article class="metric"><span>Executions</span><strong>{{ executions().length }}</strong><small>Support agent history</small></article>
+      <article class="metric"><span>Knowledge items</span><strong>{{ knowledge().length }}</strong><small>Available to the agent</small></article>
+    </section>
 
-    <div class="nalva-panel channels">
-      <h3>Channels</h3>
-      <div class="channel-list">
-        @for (channel of stats.channels; track channel.channel) {
-          <article>
-            <strong>{{ channel.displayName }}</strong>
-            <span class="pill">{{ channel.status }}</span>
-            <span class="pill">{{ channel.implementation }}</span>
-            <p class="muted">{{ channel.lastError || (channel.allowsOutbound ? 'Outbound enabled when connected.' : 'Outbound unavailable.') }}</p>
-          </article>
-        }
+    <section class="panel">
+      <div class="panel-heading">
+        <div><h2>Support task queue</h2><p>Tasks returned by the tenant-scoped Nalva task API.</p></div>
+        <button class="btn" type="button" [disabled]="refreshing()" (click)="load()">{{ refreshing() ? 'Refreshing…' : 'Refresh' }}</button>
       </div>
-    </div>
-  }
-
-  <div class="support-layout">
-    <aside class="nalva-panel ticket-list">
-      <div class="list-head">
-        <h3>Tickets</h3>
-        <select [ngModel]="statusFilter()" (ngModelChange)="setStatusFilter($event)">
-          <option value="">All</option>
-          <option value="Open">Open</option>
-          <option value="InProgress">In progress</option>
-          <option value="WaitingForCustomer">Waiting</option>
-          <option value="Escalated">Escalated</option>
-          <option value="Resolved">Resolved</option>
-          <option value="Closed">Closed</option>
-        </select>
-      </div>
-
-      @if (loading()) {
-        <p class="muted">Loading tickets…</p>
-      } @else if (tickets().length === 0) {
-        <p class="muted">No tickets yet. Use the sandbox inbound box to create one.</p>
-      } @else {
-        <ul>
-          @for (ticket of tickets(); track ticket.id) {
-            <li>
-              <button type="button" class="ticket-row" [class.active]="selected()?.id === ticket.id" (click)="openTicket(ticket.id)">
-                <strong>{{ ticket.ticketNumber }}</strong>
-                <span>{{ ticket.subject }}</span>
-                <span class="muted">{{ ticket.status }} · {{ ticket.priority }} · {{ ticket.messageCount }} msgs</span>
-              </button>
-            </li>
-          }
-        </ul>
-      }
-    </aside>
-
-    <section class="nalva-panel conversation">
-      @if (selected(); as ticket) {
-        <header>
-          <div>
-            <h3>{{ ticket.ticketNumber }} · {{ ticket.subject }}</h3>
-            <p class="muted">
-              {{ ticket.customerName || 'Unknown customer' }}
-              @if (ticket.relatedOrderNumber) {
-                · Order {{ ticket.relatedOrderNumber }}
-              }
-              · {{ ticket.channel }}
-            </p>
-          </div>
-          <div class="pills">
-            <span class="pill">{{ ticket.status }}</span>
-            <span class="pill">{{ ticket.priority }}</span>
-            <span class="pill">{{ ticket.category }}</span>
-            @if (ticket.humanTakeover) {
-              <span class="pill">Human takeover</span>
-            }
-          </div>
-        </header>
-
-        @if (ticket.aiSummary) {
-          <p><strong>AI summary:</strong> {{ ticket.aiSummary }}</p>
-        }
-        @if (ticket.recommendedAction) {
-          <p><strong>Recommended:</strong> {{ ticket.recommendedAction }}</p>
-        }
-        @if (ticket.escalationReason) {
-          <p><strong>Escalation:</strong> {{ ticket.escalationReason }}</p>
-        }
-
-        <div class="messages">
-          @for (message of ticket.messages; track message.id) {
-            <article [class.outbound]="message.direction === 'Outbound'" [class.internal]="message.isInternalNote">
-              <header>
-                <strong>{{ message.authorType }}</strong>
-                <span class="muted">{{ message.createdAt | date:'short' }} · {{ message.deliveryStatus }}</span>
-              </header>
-              <p>{{ message.body }}</p>
+      @if (tasks().length) {
+        <div class="task-list">
+          @for (task of tasks(); track task.id) {
+            <article class="task-row">
+              <div class="task-copy">
+                <strong>{{ task.objective }}</strong>
+                <small>Priority {{ task.priority }} · Attempt {{ task.attempt }} · Added {{ task.createdAt | date:'medium' }}</small>
+                @if (task.lastError) { <small class="task-error">{{ task.lastError }}</small> }
+              </div>
+              <div class="task-controls">
+                <span class="status" [attr.data-tone]="statusTone(task.status)">{{ task.status }}</span>
+                @if (['queued', 'running'].includes(task.status.toLowerCase())) {
+                  <button class="btn small" type="button" [disabled]="workingTaskId() !== null" (click)="taskAction(task, 'pause')">Pause</button>
+                }
+                @if (task.status.toLowerCase() === 'paused') {
+                  <button class="btn small" type="button" [disabled]="workingTaskId() !== null" (click)="taskAction(task, 'resume')">Resume</button>
+                }
+                @if (['failed', 'deadletter'].includes(task.status.toLowerCase())) {
+                  <button class="btn small" type="button" [disabled]="workingTaskId() !== null" (click)="taskAction(task, 'retry')">Retry</button>
+                }
+                @if (!['completed', 'cancelled'].includes(task.status.toLowerCase())) {
+                  <button class="btn small danger-button" type="button" [disabled]="workingTaskId() !== null" (click)="taskAction(task, 'cancel')">Cancel</button>
+                }
+              </div>
             </article>
           }
         </div>
-
-        <div class="composer">
-          <textarea rows="4" [ngModel]="replyDraft()" (ngModelChange)="replyDraft.set($event)" placeholder="Write a reply or internal note"></textarea>
-          <div class="actions">
-            <button class="btn primary" type="button" [disabled]="working()" (click)="reply(true)">Send reply</button>
-            <button class="btn" type="button" [disabled]="working()" (click)="reply(false)">Internal note</button>
-            <button class="btn" type="button" [disabled]="working()" (click)="escalate()">Escalate</button>
-            <button class="btn" type="button" [disabled]="working()" (click)="resolve()">Resolve</button>
-            <button class="btn" type="button" [disabled]="working()" (click)="takeover(!ticket.humanTakeover)">
-              {{ ticket.humanTakeover ? 'Resume AI' : 'Human takeover' }}
-            </button>
-          </div>
-        </div>
-
-        @if (ticket.followUps.length) {
-          <div class="follow-ups">
-            <h4>Follow-ups</h4>
-            @for (job of ticket.followUps; track job.id) {
-              <p class="muted">{{ job.kind }} · {{ job.status }} · due {{ job.dueAt | date:'short' }}</p>
-            }
-          </div>
-        }
       } @else {
-        <p class="muted">Select a ticket to inspect the conversation.</p>
+        <div class="empty-copy"><strong>No support tasks yet</strong><p>Assign a task above to start using the Support agent. No sample tickets are inserted.</p></div>
       }
     </section>
-  </div>
+
+    <div class="lower-grid">
+      <section class="panel">
+        <div class="panel-heading"><div><h2>Approval queue</h2><p>Support-agent actions waiting for human review.</p></div></div>
+        @if (pendingApprovals().length) {
+          <div class="record-list">
+            @for (approval of pendingApprovals(); track approval.id) {
+              <article class="record">
+                <div><strong>{{ approval.action || approval.toolName }}</strong><small>{{ approval.risk }} risk · {{ approval.requestedAt | date:'medium' }}</small></div>
+                <span class="status" data-tone="warning">{{ approval.status }}</span>
+              </article>
+            }
+          </div>
+        } @else { <p class="empty-copy">No pending approvals for the Support agent.</p> }
+      </section>
+
+      <section class="panel">
+        <div class="panel-heading"><div><h2>Agent knowledge</h2><p>Knowledge records assigned to the Support agent.</p></div></div>
+        @if (knowledge().length) {
+          <div class="record-list">
+            @for (item of knowledge(); track item.id) {
+              <article class="record knowledge-record"><div><strong>{{ item.title }}</strong><small>{{ item.createdAt | date:'medium' }}</small><p>{{ item.excerpt }}</p></div></article>
+            }
+          </div>
+        } @else { <p class="empty-copy">No knowledge records are assigned to the Support agent yet.</p> }
+      </section>
+    </div>
+
+    <section class="panel">
+      <div class="panel-heading"><div><h2>Recent executions</h2><p>Execution history returned for the Support agent.</p></div></div>
+      @if (executions().length) {
+        <div class="execution-list">
+          @for (execution of executions().slice(0, 10); track execution.id) {
+            <article class="record">
+              <div><strong>{{ execution.summary || execution.model || 'Support execution' }}</strong><small>{{ execution.startedAt | date:'medium' }} · {{ execution.durationMs }} ms · {{ execution.toolCallCount }} tool calls</small>@if (execution.error) { <small class="task-error">{{ execution.error }}</small> }</div>
+              <span class="status" [attr.data-tone]="statusTone(execution.status)">{{ execution.status }}</span>
+            </article>
+          }
+        </div>
+      } @else { <p class="empty-copy">No Support agent executions have been recorded.</p> }
+    </section>
+  }
 </section>
