@@ -1,99 +1,133 @@
-<header class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-  <div>
-    <h2>Agent task queue</h2>
-    <p class="muted mb-0">Queued, running, and completed Navla workforce tasks for this company.</p>
-  </div>
-  <button class="btn" type="button" (click)="load()" [disabled]="loading() || savingId() !== null">Refresh</button>
-</header>
-
-<section class="nalva-panel mb-3">
-  <h3>Queue a task</h3>
-  <p class="muted">Requires Navla manage permission. Destructive tool calls still need separate approval when the agent requests them.</p>
-  <div class="d-flex flex-wrap gap-2 align-items-end">
-    <label class="d-flex flex-column gap-1">
-      <span>Agent</span>
-      <select [ngModel]="agentKey()" (ngModelChange)="agentKey.set($event)">
-        @for (agent of agents(); track agent.key) {
-          <option [value]="agent.key">{{ agent.name }} ({{ agent.key }})</option>
-        }
-      </select>
-    </label>
-    <label class="d-flex flex-column gap-1 flex-grow-1">
-      <span>Objective</span>
-      <input type="text" maxlength="500" [ngModel]="objective()" (ngModelChange)="objective.set($event)"
-        placeholder="Describe the work for the selected agent" />
-    </label>
-    <button class="btn primary" type="button" (click)="enqueue()"
-      [disabled]="enqueueing() || !agentKey() || !objective().trim()">
-      {{ enqueueing() ? 'Queuing…' : 'Queue task' }}
-    </button>
-  </div>
-</section>
-
-<div class="d-flex flex-wrap gap-2 mb-3">
-  <label class="d-flex flex-column gap-1">
-    <span>Status filter</span>
-    <select [ngModel]="statusFilter()" (ngModelChange)="statusFilter.set($event); load()">
-      <option value="">All</option>
-      <option value="Queued">Queued</option>
-      <option value="Running">Running</option>
-      <option value="Paused">Paused</option>
-      <option value="Completed">Completed</option>
-      <option value="Failed">Failed</option>
-      <option value="Cancelled">Cancelled</option>
-    </select>
-  </label>
-</div>
-
-@if (notice()) { <p class="nalva-panel" role="status">{{ notice() }}</p> }
-@if (error()) { <p class="nalva-panel" role="alert">{{ error() }}</p> }
-@if (loading()) { <p class="muted" role="status">Loading tasks…</p> }
-
-@if (!loading() && !error()) {
-  @if (tasks().length === 0) {
-    <p class="muted">No tasks match this filter for the current company.</p>
-  } @else {
-    <div class="table-responsive">
-      <table class="table align-middle">
-        <thead>
-          <tr>
-            <th>Agent</th>
-            <th>Objective</th>
-            <th>Status</th>
-            <th>Priority</th>
-            <th>Attempt</th>
-            <th>Created</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (task of tasks(); track task.id) {
-            <tr>
-              <td>{{ task.agentKey }}</td>
-              <td>
-                {{ task.objective }}
-                @if (task.lastError) { <div class="muted small">{{ task.lastError }}</div> }
-              </td>
-              <td><span class="pill">{{ task.status }}</span></td>
-              <td>{{ task.priority }}</td>
-              <td>{{ task.attempt }}</td>
-              <td>{{ task.createdAt | date:'short' }}</td>
-              <td>
-                <div class="d-flex flex-wrap gap-1">
-                  <button class="btn btn-sm" type="button" (click)="act(task, 'pause')"
-                    [disabled]="savingId() !== null || task.status !== 'Queued' && task.status !== 'Running'">Pause</button>
-                  <button class="btn btn-sm" type="button" (click)="act(task, 'resume')"
-                    [disabled]="savingId() !== null || task.status !== 'Paused'">Resume</button>
-                  <button class="btn btn-sm" type="button" (click)="act(task, 'retry')"
-                    [disabled]="savingId() !== null || task.status !== 'Failed'">Retry</button>
-                  <button class="btn btn-sm" type="button" (click)="act(task, 'cancel')"
-                    [disabled]="savingId() !== null || task.status === 'Completed' || task.status === 'Cancelled'">Cancel</button>
-                </div>
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
+<section class="task-page">
+  <header class="task-header">
+    <div>
+      <p class="eyebrow">NALVA WORKFORCE</p>
+      <h1>Task center</h1>
+      <p class="task-subtitle">Assign work to active agents and track every task across your company.</p>
     </div>
-  }
-}
+    <button class="task-button task-button--quiet" type="button" (click)="load()" [disabled]="loading() || savingId() !== null">
+      {{ loading() ? 'Refreshing…' : 'Refresh queue' }}
+    </button>
+  </header>
+
+  <div class="task-stats">
+    <article class="task-stat"><span>Visible tasks</span><strong>{{ tasks().length }}</strong><small>Current filters</small></article>
+    <article class="task-stat"><span>Queued</span><strong>{{ queuedCount() }}</strong><small>Waiting to run</small></article>
+    <article class="task-stat"><span>Running</span><strong>{{ runningCount() }}</strong><small>Currently processing</small></article>
+    <article class="task-stat"><span>Failed</span><strong>{{ failedCount() }}</strong><small>Need attention</small></article>
+  </div>
+
+  <section class="task-compose">
+    <div class="section-heading">
+      <div><p class="eyebrow">NEW WORK</p><h2>Queue a task</h2></div>
+      <span class="task-hint">Only active agents can receive tasks</span>
+    </div>
+    @if (agentsLoading()) {
+      <p class="task-muted">Loading available agents…</p>
+    } @else if (activeAgents().length === 0) {
+      <div class="task-empty task-empty--compact">
+        <strong>No active agents yet</strong>
+        <p>Activate an agent in My agents before assigning work.</p>
+        <a routerLink="/nalva/agents">Open My agents</a>
+      </div>
+    } @else {
+      <div class="task-compose-grid">
+        <label>Assign to
+          <select [ngModel]="queueAgentKey()" (ngModelChange)="queueAgentKey.set($event)">
+            @for (agent of activeAgents(); track agent.key) {
+              <option [value]="agent.key">{{ agent.name }}</option>
+            }
+          </select>
+        </label>
+        <label class="task-objective">Task objective
+          <input type="text" maxlength="500" [ngModel]="objective()" (ngModelChange)="objective.set($event)"
+            placeholder="e.g. Prepare a weekly sales performance summary" />
+        </label>
+        <button class="task-button task-button--primary" type="button" (click)="enqueue()"
+          [disabled]="enqueueing() || !queueAgentKey() || !objective().trim()">
+          {{ enqueueing() ? 'Queuing…' : 'Queue task' }}
+        </button>
+      </div>
+    }
+    @if (agentError()) { <p class="task-alert" role="alert">{{ agentError() }}</p> }
+  </section>
+
+  @if (notice()) { <p class="task-notice" role="status">{{ notice() }}</p> }
+  @if (error()) { <p class="task-alert" role="alert">{{ error() }}</p> }
+
+  <section class="task-queue">
+    <div class="section-heading task-queue-heading">
+      <div><p class="eyebrow">WORK ACTIVITY</p><h2>Task queue</h2></div>
+      <div class="task-filters">
+        <label>Agent
+          <select [ngModel]="selectedAgentFilter()" (ngModelChange)="onAgentFilterChange($event)">
+            <option value="">All agents</option>
+            @for (agent of agents(); track agent.key) {
+              <option [value]="agent.key">{{ agent.name }}</option>
+            }
+          </select>
+        </label>
+        <label>Status
+          <select [ngModel]="statusFilter()" (ngModelChange)="onStatusFilterChange($event)">
+            <option value="">All statuses</option>
+            <option value="Queued">Queued</option>
+            <option value="Running">Running</option>
+            <option value="Paused">Paused</option>
+            <option value="Completed">Completed</option>
+            <option value="Failed">Failed</option>
+            <option value="Cancelled">Cancelled</option>
+          </select>
+        </label>
+      </div>
+    </div>
+
+    @if (loading()) {
+      <div class="task-empty"><strong>Loading task queue…</strong><p>Fetching tasks for the selected company and filters.</p></div>
+    } @else if (!error() && tasks().length === 0) {
+      <div class="task-empty">
+        <span class="task-empty-icon">—</span>
+        <strong>No tasks found</strong>
+        <p>{{ selectedAgentFilter() || statusFilter() ? 'Try clearing one or both filters, or queue a new task above.' : 'When you assign work to an agent, it will appear here.' }}</p>
+        @if (selectedAgentFilter() || statusFilter()) {
+          <button class="task-button task-button--quiet" type="button" (click)="onAgentFilterChange(''); onStatusFilterChange('')">Clear filters</button>
+        }
+      </div>
+    } @else if (!error()) {
+      <div class="task-list">
+        @for (task of tasks(); track task.id) {
+          <article class="task-row">
+            <div class="task-main">
+              <div class="task-row-top">
+                <span class="task-agent">{{ agentName(task.agentKey) }}</span>
+                <span class="task-status" [attr.data-status]="task.status.toLowerCase()">{{ task.status }}</span>
+              </div>
+              <h3>{{ task.objective }}</h3>
+              <div class="task-meta">
+                <span>Created {{ task.createdAt | date:'medium' }}</span>
+                <span>Priority {{ task.priority }}</span>
+                <span>Attempt {{ task.attempt }}</span>
+                @if (task.deadline) { <span>Due {{ task.deadline | date:'mediumDate' }}</span> }
+              </div>
+              @if (task.lastError) { <p class="task-error-detail">{{ task.lastError }}</p> }
+              @if (task.completedExecutionId) { <p class="task-meta">Execution: {{ task.completedExecutionId }}</p> }
+            </div>
+            <div class="task-actions">
+              @if (canPause(task)) {
+                <button class="task-button task-button--quiet" type="button" (click)="act(task, 'pause')" [disabled]="savingId() !== null">Pause</button>
+              }
+              @if (task.status === 'Paused') {
+                <button class="task-button task-button--quiet" type="button" (click)="act(task, 'resume')" [disabled]="savingId() !== null">Resume</button>
+              }
+              @if (task.status === 'Failed') {
+                <button class="task-button task-button--quiet" type="button" (click)="act(task, 'retry')" [disabled]="savingId() !== null">Retry</button>
+              }
+              @if (canCancel(task)) {
+                <button class="task-button task-button--danger" type="button" (click)="act(task, 'cancel')" [disabled]="savingId() !== null">Cancel</button>
+              }
+            </div>
+          </article>
+        }
+      </div>
+    }
+  </section>
+</section>
