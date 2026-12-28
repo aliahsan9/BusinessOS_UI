@@ -28,7 +28,7 @@
             </div>
             <div class="workflow-facts">
               <div><span>TRIGGER</span><strong>{{ triggerDescription(workflow) }}</strong></div>
-              <div><span>STEPS</span><strong>{{ workflow.steps?.length || 0 }} agent steps</strong></div>
+              <div><span>STEPS</span><strong>{{ workflow.steps.length || 0 }} agent steps</strong></div>
               <div><span>NEXT RUN</span><strong>{{ workflow.nextRunAt ? (workflow.nextRunAt | date:'medium') : 'Not scheduled' }}</strong></div>
               <div><span>LAST RUN</span><strong>{{ workflow.lastRunAt ? (workflow.lastRunAt | date:'medium') : 'No recorded run' }}</strong></div>
             </div>
@@ -42,10 +42,10 @@
               </div>
             </div>
             @if (expandedId() === workflow.id) {
-              <div class="workflow-steps"><div class="workflow-steps-heading"><strong>Workflow sequence</strong><span>{{ workflow.steps?.length || 0 }} steps</span></div>
-                @if (!workflow.steps?.length) { <p class="workflow-muted">No steps are defined for this workflow.</p> }
+              <div class="workflow-steps"><div class="workflow-steps-heading"><strong>Workflow sequence</strong><span>{{ workflow.steps.length || 0 }} steps</span></div>
+                @if (!workflow.steps.length) { <p class="workflow-muted">No steps are defined for this workflow.</p> }
                 @else { @for (step of workflow.steps; track step.key; let index = $index) {
-                  <div class="workflow-step"><span class="workflow-step-number">{{ index + 1 }}</span><div><strong>{{ step.objective }}</strong><p>Agent: {{ step.agentKey }} · {{ step.tools?.length || 0 }} configured tools</p>@if (step.condition) { <small>Condition: {{ step.condition }}</small> }</div></div>
+                  <div class="workflow-step"><span class="workflow-step-number">{{ index + 1 }}</span><div><strong>{{ step.objective }}</strong><p>Agent: {{ step.agentKey }} · {{ step.tools.length || 0 }} configured tools</p>@if (step.condition) { <small>Condition: {{ step.condition }}</small> }</div></div>
                 } }
               </div>
             }
