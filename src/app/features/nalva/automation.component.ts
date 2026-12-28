@@ -1,5 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { NalvaService } from '../../core/services/nalva.service';
@@ -19,7 +20,7 @@ type AutomationTab = 'overview' | 'workflows' | 'runs' | 'tasks' | 'approvals' |
 @Component({
   selector: 'app-nalva-automation',
   standalone: true,
-  imports: [DatePipe],
+  imports: [DatePipe, RouterLink],
   templateUrl: './automation.component.html',
   styleUrls: ['./automation.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
